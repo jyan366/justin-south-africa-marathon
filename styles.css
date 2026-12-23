@@ -960,3 +960,9 @@ body.space-game #hero canvas + canvas { opacity: .2; }
   font-weight: 700;
   color: var(--gold, #ffca21);
 }
+
+#sh-fund { margin: 4px 0 14px; padding: 10px 12px; border-radius: 12px; background: #ffffff10; border: 1px solid #ffffff22; text-align: left; }
+#sh-over #sh-fund .sh-fund-row { display: flex; justify-content: space-between; font-size: 13px; margin: 0; }
+#sh-fund .sh-fund-bar { height: 8px; border-radius: 6px; background: #ffffff22; margin: 7px 0 6px; overflow: hidden; }
+#sh-fund .sh-fund-bar i { display: block; height: 100%; min-width: 6px; border-radius: 6px; background: linear-gradient(90deg, #1fd18b, #ffca21); }
+#sh-fund small { display: block; font-size: 11px; color: #ffca21; }

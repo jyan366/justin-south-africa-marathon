@@ -1236,7 +1236,7 @@ hud.id = "space-hud";
 hud.innerHTML = '<div class="sh-top"><div><b id="sh-score">0</b><small>SCORE</small></div><div><b id="sh-best">0</b><small>BEST</small></div><div><b id="sh-mult">×1</b><small>COMBO</small></div><div><b id="sh-lives">❤❤❤</b><small>LIVES</small></div><div><b id="sh-speed">0</b><small>MARATHONS/SEC</small></div></div>' +
   '<div id="sh-banner">ESCAPE VELOCITY REACHED!<span>Justin &amp; the dogs have left Earth</span></div>' +
   '<div id="sh-hint">👆 Drag to steer · grab bones &amp; shamrocks · dodge rocks</div>' +
-  '<div id="sh-over"><h3>MISSION OVER</h3><div id="sh-new">🏆 NEW HIGH SCORE!</div><div class="sh-big"><small>SCORE</small><b id="sh-final">0</b></div><p>Best <b id="sh-fbest">0</b></p><p id="sh-rank"></p><button id="sh-again">TRY AGAIN</button><button id="sh-share">📤 Share score</button><button id="sh-home">Back to Earth</button></div>' +
+  '<div id="sh-over"><h3>MISSION OVER</h3><div id="sh-new">🏆 NEW HIGH SCORE!</div><div class="sh-big"><small>SCORE</small><b id="sh-final">0</b></div><p>Best <b id="sh-fbest">0</b></p><p id="sh-rank"></p><div id="sh-fund"><div class="sh-fund-row"><span>🐾 <b>€60</b> raised of €2,500 target</span><span>2%</span></div><div class="sh-fund-bar"><i style="width:2%"></i></div><small>Once he reaches $500, he’ll actually go to Africa ✈️</small></div><button id="sh-again">TRY AGAIN</button><button id="sh-share">📤 Share score</button><button id="sh-home">Back to Earth</button></div>' +
   '<button id="sh-earth">🌍 Back to Earth</button>';
 $("#hero").append(hud);
 const flashEl = document.createElement("div");
@@ -1245,7 +1245,7 @@ $("#hero").append(flashEl);
 $("#sh-earth").onclick = $("#sh-home").onclick = () => returnToEarth();
 $("#sh-again").onclick = () => startGame();
 $("#sh-share").onclick = async () => {
-  const text = `I scored ${space.score.toLocaleString()} flying Justin & the dogs through space 🚀🐕 Beat me: https://judruns.com`;
+  const text = `I scored ${space.score.toLocaleString()} flying Justin & the dogs through space 🚀🐕 Justin has raised €60 of his €2,500 target (2%) for Irish Dogs for the Disabled. Once he reaches $500, he'll actually go to Africa ✈️ Beat me: https://judruns.com`;
   const btn = $("#sh-share");
   try {
     if (navigator.share) await navigator.share({ text, url: "https://judruns.com" });
