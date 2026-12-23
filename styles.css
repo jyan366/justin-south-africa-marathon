@@ -891,7 +891,7 @@ body.space-game #hero { position: fixed; inset: 0; z-index: 60; height: 100dvh; 
 body.space-game #hero canvas { touch-action: none; cursor: crosshair; }
 body.space-game #hero > :not(canvas):not(#space-hud):not(#sh-flash) { display: none !important; }
 body.space-game #space-hud { display: block; position: absolute; inset: 0; z-index: 5; pointer-events: none; color: #fff; font-family: inherit; }
-#space-hud .sh-top { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 10px; right: 10px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+#space-hud .sh-top { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 10px; right: 10px; display: grid; grid-template-columns: 1.4fr 1.2fr .8fr 1fr 1fr; gap: 6px; }
 #space-hud .sh-top div { background: #0009; border: 1px solid #ffffff22; border-radius: 10px; padding: 6px 4px; text-align: center; backdrop-filter: blur(4px); min-width: 0; }
 #space-hud .sh-top b { display: block; font-size: clamp(15px, 4.4vw, 24px); line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #ffd23f; }
 #space-hud .sh-top small { display: block; font-size: 9px; letter-spacing: .08em; opacity: .75; white-space: nowrap; }
@@ -915,3 +915,17 @@ body.space-game #sh-flash { display: block; position: absolute; inset: 0; z-inde
 #sh-flash.on { opacity: 1; transition: none; }
 
 body.space-game #hero canvas + canvas { opacity: .2; }
+
+#hero canvas + canvas { display: none !important; }
+#space-hud .sh-top div:first-child b { font-size: clamp(18px, 5.4vw, 30px); }
+#space-hud .sh-top div.hot { border-color: #ff9a3c; box-shadow: 0 0 12px #ff9a3c88; }
+.sh-pop { position: absolute; transform: translate(-50%, 0); font-weight: 900; font-size: clamp(22px, 6vw, 34px); text-shadow: 0 2px 8px #000; pointer-events: none; animation: shPop .9s ease-out forwards; white-space: nowrap; }
+.sh-pop.big { font-size: clamp(28px, 8vw, 44px); }
+@keyframes shPop { 0%{opacity:0;transform:translate(-50%,10px) scale(.6)} 15%{opacity:1;transform:translate(-50%,0) scale(1.15)} 100%{opacity:0;transform:translate(-50%,-60px) scale(1)} }
+#sh-new { display: none; color: #ffd23f; font-weight: 900; font-size: 20px; margin-bottom: 8px; }
+.sh-big small { display: block; font-size: 11px; letter-spacing: .1em; opacity: .7; }
+.sh-big b { display: block; font-size: 48px; line-height: 1; color: #ffd23f; margin-bottom: 6px; }
+#sh-rank { color: #7dffb2; font-weight: 700; }
+#sh-again { height: 58px !important; font-size: 20px !important; }
+
+#sh-share { background: #fffaf0; color: #111; }

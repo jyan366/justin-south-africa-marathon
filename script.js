@@ -41,6 +41,7 @@ function pledge() {
 }
 slider.oninput = pledge;
 pledge();
+const heels = [];
 let hype = 0,
   boost = 0,
   mode = 0,
@@ -49,9 +50,9 @@ let hype = 0,
   time = 0,
   road = 0;
 try {
-  hype = Number(localStorage.getItem("jc-hype")) || 0;
+  hype = 0;
 } catch {}
-$("output").value = hype;
+
 const quotes = [
   "Wwweeeeehhhayyyyyyyyy ya bolx — Rory Linnane",
   "🫡 — Jay",
@@ -62,12 +63,12 @@ const quotes = [
 ];
 $("#boost").onclick = () => {
   $("#dispatch").textContent = quotes[hype % quotes.length];
-  $("output").value = ++hype;
+  ++hype;
   try {
     localStorage.setItem("jc-hype", hype);
   } catch {}
   boost = 4;
-  turbo = turbo < 1.5 ? 2 : Math.min(1e6, turbo * 1.6);
+  turbo = Math.min(1e7, turbo * 1.8);
   showTurbo();
   $("#hero").classList.add("turbo");
   burst();
@@ -129,17 +130,19 @@ function showTurbo() {
   $("#turbo-reset").style.display = turbo > 1 ? "block" : "none";
 }
 function kmh() {
-  return 13.6 * pace + (boost > 0 ? 29 : 0);
+  return (42.195 / 5.75) * pace;
 }
 function etaText() {
   const sec = (42.195 / kmh()) * 3600,
     label = $("#eta-label");
   if (sec < 1) {
     if (label) label.textContent = "Marathons/sec";
+    if (stats[3]) stats[3].style.color = "#2fdc8f";
     const m = 1 / sec;
     return `${m < 10 ? m.toFixed(1) : Math.round(m).toLocaleString()}`;
   }
   if (label) label.textContent = "Marathon ETA";
+  if (stats[3]) stats[3].style.color = sec >= 5 * 3600 ? "#ff4d4d" : "#2fdc8f";
   if (sec < 60) return `${sec.toFixed(1)}s`;
   if (sec < 3600) return `${Math.floor(sec / 60)}m ${String(Math.round(sec % 60)).padStart(2, "0")}s`;
   return `${Math.floor(sec / 3600)}h ${String(Math.round((sec % 3600) / 60)).padStart(2, "0")}m`;
@@ -147,7 +150,7 @@ function etaText() {
 function telemetry() {
   const b = boost > 0 ? 1 : 0;
   [
-    ((13.6 + Math.sin(time * 3)) * pace + b * 29).toFixed(1),
+    (kmh() + 0.3 * Math.sin(time * 3) * pace).toFixed(1),
     Math.round(152 + 4 * Math.sin(time) + b * 39),
     Math.round(87 + 2 * Math.cos(time) - b * 68),
     etaText(),
@@ -394,6 +397,7 @@ for (const s of sides) {
   mesh(knee, cylinder, white, 0, -0.358, 0, 0.106, 0.185, 0.107);
   const ankle = group(knee, 0, -shinLength, 0),
     shoe = group(ankle, 0, 0, 0.062);
+  heels.push(shoe);
   limbs.push({ s, arm, thigh, knee, ankle });
   oval(shoe, gold, 0, 0, 0.024, 0.17, 0.151, 0.3);
   oval(shoe, white, 0, -0.075, 0.035, 0.18, 0.091, 0.321);
@@ -908,16 +912,17 @@ function frame(now) {
   }
   const power = Math.min(1, Math.max(0, boost) * 2);
   pace += (turbo - pace) * Math.min(1, dt * 1.5);
-  road += dt * (4.4 * pace + power * 8);
+  // 1 world unit = 1 m, so signs and markings pass at his real speed.
+  road += (dt * kmh()) / 3.6;
   if (!Number.isFinite(road) || road > 1e9) road = 0;
   // Legs speed up with every boost but on a log curve with a ceiling, so
   // the stride never strobes or looks frozen at absurd multipliers.
   const level = Math.log2(Math.max(1, pace));
-  const gaitSpeed = Math.min(26, 4.4 * (1 + level * 0.75)) + power * 3;
+  const gaitSpeed = Math.min(26, 2.6 * (1 + level * 0.8));
   gait += dt * gaitSpeed;
   if (gait > 1e6) gait = 0;
   window.__judSpeed = { turbo, pace, road, gait, level };
-  drawStreaks(dt, level);
+  heelFire(dt);
   const phase = 0.95 + gait / runnerStep;
   run(phase);
   body.rotation.y = 0.172 * sin(phase);
@@ -1174,6 +1179,15 @@ function shamrock() {
   }
   return g;
 }
+function charityRing() {
+  return new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.13, 10, 28), new THREE.MeshStandardMaterial({ color: 0x2fdc8f, emissive: 0x2fdc8f, emissiveIntensity: 0.8 }));
+}
+function megaShamrock() {
+  const g = shamrock();
+  g.scale.setScalar(1.6);
+  g.children.forEach((c) => (c.material = std(0xffd23f, 0xb08000)));
+  return g;
+}
 function asteroid() {
   const m = new THREE.Mesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0x8a7f78, roughness: 1, flatShading: true }));
   m.scale.set(0.9 + Math.random() * 0.8, 0.8 + Math.random() * 0.6, 0.9 + Math.random() * 0.7);
@@ -1191,14 +1205,17 @@ function satellite() {
 }
 const LANE_X = 7, LANE_Y = 4.2;
 function respawn(t, z) {
-  t.mesh.position.set((Math.random() * 2 - 1) * LANE_X, (Math.random() * 2 - 1) * LANE_Y, z);
+  const tight = Math.min(1, (space.t || 0) / 90);
+  const spread = t.kind === "bad" ? 0.55 + 0.45 * tight : 1;
+  t.mesh.position.set((Math.random() * 2 - 1) * LANE_X * spread, (Math.random() * 2 - 1) * LANE_Y * spread, z);
   t.mesh.visible = true;
   t.hitDone = false;
 }
 for (let i = 0; i < 22; i++) {
   const kind = i % 11 < 6 ? "good" : "bad";
-  const mesh = kind === "good" ? (i % 2 ? bone() : shamrock()) : i % 3 ? asteroid() : satellite();
-  const t = { mesh, kind, rx: Math.random() * 2, ry: Math.random() * 2 };
+  const value = kind === "good" ? (i % 6 === 0 ? 500 : i % 2 ? 100 : 250) : 0;
+  const mesh = kind === "good" ? (value === 500 ? megaShamrock() : value === 100 ? bone() : charityRing()) : i % 3 ? asteroid() : satellite();
+  const t = { mesh, kind, value, rx: Math.random() * 2, ry: Math.random() * 2 };
   gScene.add(mesh);
   respawn(t, -20 - i * 7);
   things.push(t);
@@ -1206,10 +1223,10 @@ for (let i = 0; i < 22; i++) {
 // HUD
 const hud = document.createElement("div");
 hud.id = "space-hud";
-hud.innerHTML = '<div class="sh-top"><div><b id="sh-score">0</b><small>SCORE</small></div><div><b id="sh-best">0</b><small>BEST</small></div><div><b id="sh-lives">❤❤❤</b><small>LIVES</small></div><div><b id="sh-speed">0</b><small>MARATHONS/SEC</small></div></div>' +
+hud.innerHTML = '<div class="sh-top"><div><b id="sh-score">0</b><small>SCORE</small></div><div><b id="sh-best">0</b><small>BEST</small></div><div><b id="sh-mult">×1</b><small>COMBO</small></div><div><b id="sh-lives">❤❤❤</b><small>LIVES</small></div><div><b id="sh-speed">0</b><small>MARATHONS/SEC</small></div></div>' +
   '<div id="sh-banner">ESCAPE VELOCITY REACHED!<span>Justin &amp; the dogs have left Earth</span></div>' +
   '<div id="sh-hint">👆 Drag to steer · grab bones &amp; shamrocks · dodge rocks</div>' +
-  '<div id="sh-over"><h3>MISSION OVER</h3><p>Score <b id="sh-final">0</b></p><button id="sh-again">Play again</button><button id="sh-home">Back to Earth</button></div>' +
+  '<div id="sh-over"><h3>MISSION OVER</h3><div id="sh-new">🏆 NEW HIGH SCORE!</div><div class="sh-big"><small>SCORE</small><b id="sh-final">0</b></div><p>Best <b id="sh-fbest">0</b></p><p id="sh-rank"></p><button id="sh-again">TRY AGAIN</button><button id="sh-share">📤 Share score</button><button id="sh-home">Back to Earth</button></div>' +
   '<button id="sh-earth">🌍 Back to Earth</button>';
 $("#hero").append(hud);
 const flashEl = document.createElement("div");
@@ -1217,15 +1234,25 @@ flashEl.id = "sh-flash";
 $("#hero").append(flashEl);
 $("#sh-earth").onclick = $("#sh-home").onclick = () => returnToEarth();
 $("#sh-again").onclick = () => startGame();
+$("#sh-share").onclick = async () => {
+  const text = `I scored ${space.score.toLocaleString()} flying Justin & the dogs through space 🚀🐕 Beat me: https://judruns.com`;
+  const btn = $("#sh-share");
+  try {
+    if (navigator.share) await navigator.share({ text, url: "https://judruns.com" });
+    else { await navigator.clipboard.writeText(text); btn.textContent = "Copied!"; setTimeout(() => (btn.textContent = "📤 Share score"), 1500); }
+  } catch {}
+};
 function startGame() {
-  Object.assign(space, { game: true, over: false, score: 0, lives: 3, hit: 0, x: 0, y: 0, tx: 0, ty: 0, speed: 40 });
+  Object.assign(space, { game: true, over: false, streak: 0, newBest: false, t: 0, score: 0, lives: 3, hit: 0, x: 0, y: 0, tx: 0, ty: 0, speed: 40 });
   things.forEach((t, i) => respawn(t, -60 - i * 7));
   document.body.classList.remove("sh-gameover");
   updateHud();
 }
 function updateHud() {
   $("#sh-score").textContent = space.score.toLocaleString();
-  $("#sh-best").textContent = best.toLocaleString();
+  $("#sh-best").textContent = Math.max(best, space.score).toLocaleString();
+  $("#sh-mult").textContent = "×" + Math.max(1, space.streak);
+  $("#sh-mult").parentElement.classList.toggle("hot", space.streak > 1);
   $("#sh-lives").textContent = "❤".repeat(space.lives) + "♡".repeat(3 - space.lives);
   const mps = kmh() / 3600 / 42.195;
   $("#sh-speed").textContent = mps < 10 ? mps.toFixed(1) : Math.round(mps).toLocaleString();
@@ -1283,6 +1310,73 @@ function returnToEarth() {
 window.__judSpace = space;
 window.__judReturn = returnToEarth;
 const tmp = new THREE.Vector3();
+function rank(n) {
+  return n < 500 ? "Rank: Parkrun Tourist" : n < 1500 ? "Rank: Couch-to-5K Graduate" : n < 3000 ? "Rank: Sub-3 Strava Menace" : n < 6000 ? "Rank: Orbital Dog Lord" : "Rank: Galactic Marathon God";
+}
+function popup(text, color, big) {
+  const el = document.createElement("div");
+  el.className = "sh-pop" + (big ? " big" : "");
+  el.textContent = text;
+  el.style.color = color;
+  const v = rocket.position.clone().project(gCam);
+  el.style.left = ((v.x + 1) / 2) * 100 + "%";
+  el.style.top = ((1 - v.y) / 2) * 100 - (big ? 16 : 8) + "%";
+  hud.append(el);
+  setTimeout(() => el.remove(), 900);
+  updateHud();
+}
+// Heel fire: flames billow off both sneakers once he's properly flying.
+const fireMat = (c) => new THREE.MeshBasicMaterial({ color: c, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+const fireCols = [0xfff07a, 0xffb22e, 0xff6a1a, 0xff2a10].map(fireMat);
+const fireGeo = new THREE.SphereGeometry(1, 8, 6);
+const flames = Array.from({ length: 140 }, () => {
+  const m = new THREE.Mesh(fireGeo, fireCols[0].clone());
+  m.visible = false;
+  scene.add(m);
+  return { m, life: 0, max: 1, vx: 0, vy: 0, vz: 0, s: 0 };
+});
+let flameIdx = 0, flameAcc = 0;
+const heelPos = new THREE.Vector3();
+function emitFlame(pos, heat, small) {
+  const f = flames[flameIdx++ % flames.length];
+  f.m.position.copy(pos);
+  f.life = 0;
+  f.max = 0.25 + Math.random() * 0.25 + heat * 0.05;
+  f.s = (small ? 0.06 : 0.13) * (1 + heat * 0.4) * (0.7 + Math.random() * 0.6);
+  f.vx = (Math.random() - 0.5) * 0.6;
+  f.vy = 0.6 + Math.random() * (0.8 + heat * 0.3);
+  f.vz = -(2 + heat * 1.4) * (0.6 + Math.random() * 0.6);
+  f.m.visible = true;
+}
+function heelFire(dt) {
+  const heat = Math.log(Math.max(1, pace)) / Math.log(1.8) - 2.5; // starts after ~3 clicks
+  if (heat > 0 && !space.game) {
+    flameAcc += dt * Math.min(160, 20 + heat * 14);
+    while (flameAcc > 1) {
+      flameAcc -= 1;
+      const shoe = heels[flameIdx % heels.length];
+      shoe.getWorldPosition(heelPos);
+      heelPos.z -= 0.15;
+      emitFlame(heelPos, heat);
+      if (heat > 4 && Math.random() < 0.35) {
+        const d = pack.filter((p) => !p.fan)[flameIdx % 6];
+        if (d) { d.root.getWorldPosition(heelPos); heelPos.y += 0.1; emitFlame(heelPos, heat * 0.6, true); }
+      }
+    }
+  }
+  for (const f of flames) {
+    if (!f.m.visible) continue;
+    f.life += dt;
+    const a = f.life / f.max;
+    if (a >= 1 || space.game) { f.m.visible = false; continue; }
+    f.m.position.x += f.vx * dt;
+    f.m.position.y += f.vy * dt;
+    f.m.position.z += f.vz * dt;
+    f.m.scale.setScalar(f.s * (1 + a * 1.8));
+    f.m.material.color.copy(fireCols[Math.min(3, Math.floor(a * 4))].color);
+    f.m.material.opacity = 1 - a;
+  }
+}
 function spaceFrame(dt) {
   if (!space.on && kmh() >= ESCAPE_KMH) launch();
   if (!space.on) return false;
@@ -1344,7 +1438,9 @@ function spaceFrame(dt) {
   pack.forEach((d, i) => { if (!d.fan) {} });
   // World speed grows gently with score and with extra turbo clicks
   const extra = Math.log2(Math.max(1, pace / 3000));
-  space.speed = Math.min(90, 24 + space.score / 150 + extra * 5);
+  space.t = (space.t || 0) + dt;
+  // Welcoming start, then faster and tighter: high scores are earned.
+  space.speed = Math.min(95, 22 + space.t * 0.9 + extra * 4);
   const v = space.speed * dt;
   const p = starGeo.attributes.position.array;
   for (let i = 0; i < STARS; i++) {
@@ -1367,18 +1463,28 @@ function spaceFrame(dt) {
         t.hitDone = true;
         t.mesh.visible = false;
         if (t.kind === "good") {
-          space.score += 100;
+          space.streak = Math.min(5, space.streak + 1);
+          const pts = t.value * space.streak;
+          space.score += pts;
+          popup("+" + pts, t.value === 500 ? "#ffd23f" : t.value === 250 ? "#7dffb2" : "#fff3b0");
+          if (space.streak > 1) setTimeout(() => popup("×" + space.streak + "!", "#ff9a3c", 1), 120);
           crew.forEach((c) => (c.spin = 0.5));
           flashEl.className = "good";
         } else {
           space.lives -= 1;
+          space.streak = 0;
+          popup("BONK!", "#ff6b6b");
           space.hit = 1.5;
           flashEl.className = "bad";
           if (space.lives <= 0) {
             space.over = true;
+            space.newBest = space.score > best;
             best = Math.max(best, space.score);
             try { localStorage.setItem("jud-best", best); } catch {}
             $("#sh-final").textContent = space.score.toLocaleString();
+            $("#sh-fbest").textContent = best.toLocaleString();
+            $("#sh-rank").textContent = rank(space.score);
+            $("#sh-new").style.display = space.newBest ? "block" : "none";
             document.body.classList.add("sh-gameover");
           }
         }
@@ -1389,7 +1495,11 @@ function spaceFrame(dt) {
     }
     if (m.z > 10) respawn(t, -150 - Math.random() * 30);
   }
-  if (!space.over) space.score += Math.round(dt * 10);
+  if (!space.over) {
+    space.dist = (space.dist || 0) + dt * space.speed * 0.4;
+    const whole = Math.floor(space.dist);
+    if (whole) { space.score += whole; space.dist -= whole; }
+  }
   space.hit = Math.max(0, space.hit - dt);
   const shake = Math.max(0, space.hit - 1.05) * 1.2;
   rocket.visible = space.hit <= 0 || Math.floor(space.hit * 12) % 2 === 0;
