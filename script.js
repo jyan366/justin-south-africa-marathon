@@ -1243,7 +1243,7 @@ hud.id = "space-hud";
 hud.innerHTML = '<div class="sh-top"><div><b id="sh-score">0</b><small>SCORE</small></div><div><b id="sh-best">0</b><small>BEST</small></div><div><b id="sh-mult">×1</b><small>COMBO</small></div><div><b id="sh-lives">❤❤❤</b><small>LIVES</small></div><div><b id="sh-speed">0</b><small>MARATHONS/SEC</small></div></div>' +
   '<div id="sh-banner">ESCAPE VELOCITY REACHED!<span>Justin &amp; the dogs have left Earth</span></div>' +
   '<div id="sh-hint">👆 Drag to steer · grab bones &amp; shamrocks · dodge rocks</div>' +
-  '<div id="sh-over"><h3>MISSION OVER</h3><div id="sh-new">🏆 NEW HIGH SCORE!</div><div class="sh-big"><small>SCORE</small><b id="sh-final">0</b></div><p>Best <b id="sh-fbest">0</b></p><p id="sh-rank"></p><div id="sh-fund"><div class="sh-fund-row"><span>🐾 <b>€60</b> raised of the $500</span></div><div class="sh-fund-bar"><i style="width:12%"></i></div><small>Once he reaches $500, he’ll actually go to Africa ✈️</small></div><button id="sh-again">TRY AGAIN</button><button id="sh-share">📤 Share score</button><button id="sh-home">Back to Earth</button></div>' +
+  '<div id="sh-over"><h3>MISSION OVER</h3><div id="sh-new">🏆 NEW HIGH SCORE!</div><div class="sh-big"><small>SCORE</small><b id="sh-final">0</b></div><p>Best <b id="sh-fbest">0</b></p><p id="sh-rank"></p><div id="sh-fund"><div class="sh-fund-row"><span>🐾 <b id="sh-raised">€90</b> raised of the $500</span></div><div class="sh-fund-bar"><i id="sh-raised-bar" style="width:18%"></i></div><small>Once he reaches $500, he’ll actually go to Africa ✈️</small></div><button id="sh-again">TRY AGAIN</button><button id="sh-share">📤 Share score</button><button id="sh-home">Back to Earth</button></div>' +
   '<button id="sh-earth">🌍 Back to Earth</button>';
 $("#hero").append(hud);
 const flashEl = document.createElement("div");
@@ -1252,13 +1252,28 @@ $("#hero").append(flashEl);
 $("#sh-earth").onclick = $("#sh-home").onclick = () => returnToEarth();
 $("#sh-again").onclick = () => startGame();
 $("#sh-share").onclick = async () => {
-  const text = `I scored ${space.score.toLocaleString()} flying Justin & the dogs through space 🚀🐕 Justin has raised €60 of the $500 he needs to actually go to Africa ✈️ Help Irish Dogs for the Disabled get him there. Beat me: https://judruns.com`;
+  const text = `I scored ${space.score.toLocaleString()} flying Justin & the dogs through space 🚀🐕 Justin has raised €${fundRaised.toLocaleString()} of the $500 he needs to actually go to Africa ✈️ Help Irish Dogs for the Disabled get him there. Beat me: https://judruns.com`;
   const btn = $("#sh-share");
   try {
     if (navigator.share) await navigator.share({ text, url: "https://judruns.com" });
     else { await navigator.clipboard.writeText(text); btn.textContent = "Copied!"; setTimeout(() => (btn.textContent = "📤 Share score"), 1500); }
   } catch {}
 };
+// Live raised total, refreshed from raised.json (kept in sync with Eventmaster by a scheduled GitHub Action).
+let fundRaised = 90;
+async function loadRaised() {
+  try {
+    const r = await fetch("./raised.json?t=" + Date.now(), { cache: "no-store" });
+    const d = await r.json();
+    if (typeof d.raised === "number" && isFinite(d.raised)) fundRaised = d.raised;
+  } catch {}
+  const el = document.getElementById("sh-raised");
+  if (el) el.textContent = "€" + fundRaised.toLocaleString();
+  const bar = document.getElementById("sh-raised-bar");
+  if (bar) bar.style.width = Math.max(2, Math.min(100, (fundRaised / 500) * 100)) + "%";
+}
+loadRaised();
+setInterval(loadRaised, 5 * 60 * 1000);
 function startGame() {
   Object.assign(space, { game: true, over: false, streak: 0, newBest: false, t: 0, score: 0, lives: 3, hit: 0, x: 0, y: 0, tx: 0, ty: 0, speed: 40 });
   things.forEach((t, i) => respawn(t, -60 - i * 7));
