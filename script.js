@@ -1259,14 +1259,22 @@ $("#sh-share").onclick = async () => {
     else { await navigator.clipboard.writeText(text); btn.textContent = "Copied!"; setTimeout(() => (btn.textContent = "📤 Share score"), 1500); }
   } catch {}
 };
-// Live raised total, refreshed from raised.json (kept in sync with Eventmaster by a scheduled GitHub Action).
+// Live raised total. Reads raised.json from GitHub (raw, CORS-enabled, fresher than the Pages cache),
+// falling back to the copy on this site. A scheduled check keeps raised.json in sync with Eventmaster.
 let fundRaised = 90;
+const RAISED_SOURCES = [
+  "https://raw.githubusercontent.com/jyan366/justin-south-africa-marathon/main/raised.json",
+  "./raised.json",
+];
 async function loadRaised() {
-  try {
-    const r = await fetch("./raised.json?t=" + Date.now(), { cache: "no-store" });
-    const d = await r.json();
-    if (typeof d.raised === "number" && isFinite(d.raised)) fundRaised = d.raised;
-  } catch {}
+  for (const src of RAISED_SOURCES) {
+    try {
+      const r = await fetch(src + "?t=" + Date.now(), { cache: "no-store" });
+      if (!r.ok) continue;
+      const d = await r.json();
+      if (typeof d.raised === "number" && isFinite(d.raised) && d.raised >= 0) { fundRaised = d.raised; break; }
+    } catch {}
+  }
   const el = document.getElementById("sh-raised");
   if (el) el.textContent = "€" + fundRaised.toLocaleString();
   const bar = document.getElementById("sh-raised-bar");
@@ -1540,6 +1548,7 @@ function spaceFrame(dt) {
             $("#sh-rank").textContent = rank(space.score);
             $("#sh-new").style.display = space.newBest ? "block" : "none";
             document.body.classList.add("sh-gameover");
+            loadRaised();
           }
         }
         void flashEl.offsetWidth;
