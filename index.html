@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Justin Runs South Africa | Irish Dogs for the Disabled</title>
+    <link rel="preload" href="./assets/Anton.ttf" as="font" crossorigin />
+    <link rel="stylesheet" href="./styles.css" />
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <svg
+      style="position: absolute; width: 0; height: 0"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <defs>
+        <symbol id="paw" viewBox="0 0 32 32" fill="currentColor">
+          <ellipse cx="11" cy="7" rx="3.6" ry="5" />
+          <ellipse cx="21" cy="7" rx="3.6" ry="5" />
+          <ellipse
+            cx="4.3"
+            cy="15"
+            rx="3.4"
+            ry="4.6"
+            transform="rotate(-25 4 15)"
+          />
+          <ellipse
+            cx="27.7"
+            cy="15"
+            rx="3.4"
+            ry="4.6"
+            transform="rotate(25 28 15)"
+          />
+          <path d="M7 23Q16 6 25 23C30 34 19 29 16 29S2 34 7 23" />
+        </symbol>
+        <symbol id="arrow" viewBox="0 0 24 24">
+          <path
+            d="M4 20L20 4M5 4H20V19"
+            stroke="currentColor"
+            stroke-width="3"
+            fill="none"
+          />
+        </symbol>
+      </defs>
+    </svg>
+    <header>
+      <strong><i></i> LIVE 3D TELETHON</strong><span>//</span> CAPE GATE VAAL
+      MARATHON · 28 FEB 2027
+      <a
+        href="https://eventmaster.ie/fundraising/pages/JC92909907"
+        target="_blank"
+        rel="noopener noreferrer"
+        >DONATE NOW <svg><use href="#arrow" /></svg
+      ></a>
+    </header>
+    <main>
+      <div id="hero">
+        <canvas
+          id="marathon-canvas"
+          aria-label="Justin and his dogs running through the savanna. Drag to orbit."
+        ></canvas>
+        <div class="intro">
+          <div class="location"><b></b> VEREENIGING, SOUTH AFRICA</div>
+          <h1>
+            JUSTIN RUNS<br /><em>SOUTH AFRICA</em><br /><small
+              >TO SAVE THE DOGS <svg><use href="#paw" /></svg
+            ></small>
+          </h1>
+          <div id="clock"></div>
+          <div class="pill">
+            <i></i><strong>€1,381 / €1,500</strong> · <em>92%</em> · 50
+            supporters
+          </div>
+        </div>
+        <div id="dispatch" role="status"></div>
+        <div class="dock">
+          <div class="controls">
+            <div id="stats">
+              <div>
+                <svg viewBox="0 0 24 24">
+                  <path
+                    d="M3 19a10 10 0 1 1 18 0H3ZM12 15l5-7"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                  /></svg
+                >Speed<strong></strong>
+              </div>
+              <div>
+                <svg viewBox="0 0 24 24">
+                  <path
+                    fill="currentColor"
+                    d="M12 22L2 12C-4 4 7-2 12 5C17-2 28 4 22 12Z"
+                  /></svg
+                >Heart rate<strong></strong>
+              </div>
+              <div>
+                <svg viewBox="0 0 24 24">
+                  <path
+                    d="M1 12H6L10 3L14 21L18 12H23"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    fill="none"
+                  /></svg
+                >Knee integrity<strong></strong>
+              </div>
+              <div>
+                <svg><use href="#paw" /></svg>Dogs hyped<strong></strong>
+              </div>
+            </div>
+            <nav aria-label="Camera">
+              <button aria-pressed="true">
+                <svg viewBox="0 0 24 24">
+                  <path
+                    fill="currentColor"
+                    d="M1 5H16V19H1ZM17 10L23 6V18L17 14Z"
+                  /></svg
+                >Side-track</button
+              ><button>Chase cam</button><button>Heli orbit</button>
+            </nav>
+          </div>
+          <div class="actions">
+            <button id="boost">
+              <svg viewBox="0 0 24 24">
+                <path d="M12 1H22L14 10H20L4 24L9 14H3Z" />
+              </svg>
+              TURBO BOOST <span>HYPE × <output>0</output></span>
+            </button>
+            <a
+              href="https://eventmaster.ie/fundraising/pages/JC92909907"
+              target="_blank"
+              rel="noopener noreferrer"
+              ><svg><use href="#paw" /></svg> Donate to save the dogs
+              <svg><use href="#arrow" /></svg
+            ></a>
+          </div>
+        </div>
+      </div>
+      <div class="strip">
+        <div>42.2 KM<label>26.2 miles</label></div>
+        <div>9,000+ KM<label>Dublin → Gauteng</label></div>
+        <div>~€20<label>R380 entry fee</label></div>
+        <div>2 Knees<label>At risk</label></div>
+        <div>100%<label>For Irish Dogs for the Disabled</label></div>
+      </div>
+      <section class="split">
+        <article>
+          <label>01 // The mission</label>
+          <h2>One man.<br /><em>Two dodgy knees.</em></h2>
+          <p>
+            Justin Carroll survived Dublin 2026. A sensible man would have
+            bought a foam roller. Justin booked a 9,000+ km trip to Vereeniging,
+            Gauteng, South Africa to run another 42.2 km in the blazing sun.
+          </p>
+          <p>
+            On Sunday, 28 February 2027 at 06:00 SAST (UTC+2), he takes on the
+            Cape Gate Vaal Marathon for Irish Dogs for the Disabled.
+          </p>
+        </article>
+        <article class="card">
+          <label>Eventmaster Progress</label>
+          <h3>€1,381 <small>/ €1,500</small></h3>
+          <div class="bar"></div>
+          <strong>92% funded · Only €119 left!</strong>
+          <p>50 supporters so far</p>
+          <blockquote>“Good luck Justin!!” — Aoife Duane</blockquote>
+          <blockquote>“🫡” — Jay</blockquote>
+          <blockquote>
+            “Wwweeeeehhhayyyyyyyyy ya bolx” — Rory Linnane
+          </blockquote>
+          <small>Eventmaster snapshot supplied for this campaign</small>
+        </article>
+      </section>
+      <section>
+        <label>02 // The charity</label>
+        <h2>Irish Dogs for the Disabled</h2>
+        <p>
+          The only charity of its kind in Ireland provides fully trained
+          Assistance Dogs free of charge to children and adults with physical
+          disabilities. Dogs open and close doors, retrieve dropped items, help
+          with dressing, fetch the post, switch lights and send for help.
+        </p>
+        <div class="grid impact">
+          <div>2007<label>Established</label></div>
+          <div>€0<label>Government funding</label></div>
+          <div>200<label>Dogs nationwide</label></div>
+          <div>5 years<label>Waiting list</label></div>
+          <div>
+            85%<label
+              >Clients aged 6–12 with severe physical disabilities</label
+            >
+          </div>
+          <div>Free<label>For every recipient</label></div>
+        </div>
+      </section>
+      <section>
+        <label>03 // Dog-saving impact</label>
+        <h2>Sponsor a kilometre</h2>
+        <div id="tiers" class="grid"></div>
+        <div class="card">
+          <h3 id="amount"></h3>
+          <input
+            aria-label="Donation in euros"
+            type="range"
+            min="5"
+            max="250"
+            value="20"
+          />
+          <div id="impact"></div>
+          <p>
+            Just for fun. Enter your chosen amount on Eventmaster to support the
+            charity.
+          </p>
+          <a
+            href="https://eventmaster.ie/fundraising/pages/JC92909907"
+            target="_blank"
+            rel="noopener noreferrer"
+            id="pledge"
+          ></a>
+        </div>
+      </section>
+      <section>
+        <label>04 // Field notes</label>
+        <h2>Elite training camp</h2>
+        <div class="split">
+          <figure>
+            <img src="./assets/skydive.jpg" alt="Justin skydiving" />
+            <figcaption>
+              High-Altitude Gravity Conditioning — Oahu, Hawaii
+            </figcaption>
+          </figure>
+          <figure>
+            <img src="./assets/hero-crew.jpg" alt="Justin with the crew" />
+            <figcaption>
+              Carb-Loading & Hydration Summit — London x La Guillermie
+            </figcaption>
+          </figure>
+        </div>
+        <h3>Road to Vereeniging</h3>
+        <ol>
+          <li>Dublin 2026 — Knees submit formal complaints.</li>
+          <li>Oahu Gravity Drop — Downhill pace record.</li>
+          <li>London Carb Summit — Pasta reserves secured.</li>
+          <li>Gauteng Heat Acclimatisation — Become one with the sunblock.</li>
+          <li>Race Day · Feb 28, 2027 — Release the hounds.</li>
+        </ol>
+      </section>
+      <section class="qr">
+        <a
+          href="https://eventmaster.ie/fundraising/pages/JC92909907"
+          target="_blank"
+          rel="noopener noreferrer"
+          ><img
+            src="./assets/qr-eventmaster-JC92909907.png"
+            alt="Scan to donate on Eventmaster"
+        /></a>
+        <div>
+          <h2>Scan to donate</h2>
+          <a
+            href="https://eventmaster.ie/fundraising/pages/JC92909907"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Donate on Eventmaster ↗</a
+          >
+        </div>
+      </section>
+    </main>
+    <footer>
+      Justin Carroll @justincarroll66 // Irish Dogs for the Disabled // Cape
+      Gate Vaal Marathon 2027
+    </footer>
+    <script type="module" src="./script.js"></script>
+  </body>
+</html>
