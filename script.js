@@ -1278,6 +1278,8 @@ async function loadRaised() {
   const el = document.getElementById("sh-raised");
   if (el) el.textContent = "€" + fundRaised.toLocaleString();
   const bar = document.getElementById("sh-raised-bar");
+  const pct = Math.round((fundRaised / 500) * 100);
+  document.querySelectorAll(".africa-pct").forEach((e) => (e.textContent = pct + "%"));
   if (bar) bar.style.width = Math.max(2, Math.min(100, (fundRaised / 500) * 100)) + "%";
 }
 loadRaised();

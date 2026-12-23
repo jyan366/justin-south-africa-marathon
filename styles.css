@@ -938,65 +938,27 @@ body.space-game #hero canvas + canvas { opacity: .2; }
 
 .africa-goal {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: center;
   width: fit-content;
-  max-width: 100%;
-  box-sizing: border-box;
-  margin-top: 12px;
-  padding: 12px 16px;
-  border-radius: 18px;
+  margin-top: 8px;
   border-color: var(--gold, #ffca21);
   background: #1a1206e0;
-  font-family: Anton, "Arial Narrow", sans-serif;
-  font-size: 20px;
-  line-height: 1.15;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  text-align: center;
-  color: #fffaf0;
-  text-shadow: 0 2px 6px #000a;
+  font-weight: 600;
   gap: 0.3em;
 }
 .africa-goal strong {
   color: var(--gold, #ffca21);
   margin: 0 0.2em;
-  font-weight: inherit;
 }
 @media (max-width: 700px) {
   .africa-goal {
-    flex-direction: column;
-    position: relative;
-    left: calc(-1 * var(--pad));
-    width: 100vw;
-    max-width: none;
-    font-size: 22px;
-    padding: 10px 14px;
-    margin-top: 10px;
-    border-radius: 0;
-    border-left: 0;
-    border-right: 0;
-  }
-}
-@media (max-width: 360px) {
-  .africa-goal {
-    font-size: 19px;
-  }
-}
-@media (min-width: 701px) and (max-width: 950px) {
-  .africa-goal {
-    font-size: 15px;
-    padding: 8px 12px;
-    margin-top: 8px;
+    font-size: 10px;
+    padding: 6px 10px;
+    margin-top: 6px;
   }
 }
 .africa-goal-card {
   font-weight: 700;
   color: var(--gold, #ffca21);
-  text-align: center;
-  max-width: none;
-  font-size: 1.15em;
 }
 
 #sh-fund { margin: 4px 0 14px; padding: 10px 12px; border-radius: 12px; background: #ffffff10; border: 1px solid #ffffff22; text-align: left; }
