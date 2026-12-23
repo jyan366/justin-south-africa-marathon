@@ -74,7 +74,40 @@ $("#boost").onclick = () => {
   telemetry();
 };
 let turbo = 1,
-  pace = 1;
+  pace = 1,
+  gait = 0;
+const streaks = document.createElement("canvas");
+streaks.style.cssText =
+  "position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1";
+canvas.after(streaks);
+const sctx = streaks.getContext("2d");
+const lines = Array.from({ length: 160 }, () => ({
+  y: Math.random(),
+  x: Math.random(),
+  l: 0.3 + Math.random(),
+}));
+function drawStreaks(dt, level) {
+  const w = (streaks.width = streaks.clientWidth),
+    h = (streaks.height = streaks.clientHeight);
+  if (level <= 0 || !w) return;
+  const n = Math.min(lines.length, Math.round(level * 22));
+  sctx.lineCap = "round";
+  for (let i = 0; i < n; i++) {
+    const L = lines[i];
+    L.x -= dt * (0.8 + level * 1.4) * L.l;
+    if (L.x < -0.5) {
+      L.x = 1 + Math.random() * 0.3;
+      L.y = Math.random();
+    }
+    const len = w * L.l * Math.min(0.6, 0.05 + level * 0.08);
+    sctx.strokeStyle = `rgba(255,250,235,${Math.min(0.55, 0.08 + level * 0.07)})`;
+    sctx.lineWidth = 1 + (i % 3);
+    sctx.beginPath();
+    sctx.moveTo(L.x * w, L.y * h);
+    sctx.lineTo(L.x * w + len, L.y * h);
+    sctx.stroke();
+  }
+}
 function showTurbo() {
   let t = $("#turbo-level");
   if (!t) {
@@ -86,12 +119,14 @@ function showTurbo() {
     r.id = "turbo-reset";
     r.type = "button";
     r.textContent = "reset speed";
-    r.style.cssText = "display:none;margin-top:6px;background:none;border:0;color:inherit;opacity:.6;font-size:12px;text-decoration:underline;cursor:pointer";
+    r.style.cssText = "display:none;position:absolute;left:8px;bottom:-22px;z-index:3;height:auto;flex:none;box-shadow:none;transform:none;padding:0;background:none;border:0;color:inherit;opacity:.6;font-size:12px;text-decoration:underline;cursor:pointer";
     r.onclick = () => {
       turbo = 1;
       showTurbo();
     };
-    $("#boost").after(r);
+    const host = $(".actions");
+    host.style.position = "relative";
+    host.append(r);
   }
   t.textContent = turbo > 1 ? `TURBO ×${turbo < 100 ? turbo.toFixed(1) : Math.round(turbo).toLocaleString()}` : "";
   $("#turbo-reset").style.display = turbo > 1 ? "block" : "none";
@@ -777,7 +812,7 @@ function run(phase) {
 function gallop({ root, dog, tail, legs, ears, face, fan, z }, i) {
   const drift = fan ? 0 : 0.173 * sin(time * 2 + i);
   // A dog's forward surge adds to the ground speed under its paws.
-  const t = (fan ? time * 8 : (road + drift) / dogStep) + i * 1.87 + 1.15;
+  const t = (fan ? time * 8 : (gait + drift) / dogStep) + i * 1.87 + 1.15;
   if (!fan) root.position.z = z + drift;
   const bounce = sin(t) ** 2;
   dog.position.y = fan ? 0.448 + 0.32 * bounce : 0.408 + 0.074 * bounce;
@@ -861,9 +896,16 @@ function frame(now) {
   const power = Math.min(1, Math.max(0, boost) * 2);
   pace += (turbo - pace) * Math.min(1, dt * 1.5);
   road += dt * (4.4 * pace + power * 8);
-  if (!Number.isFinite(road)) road = 0;
-  window.__judSpeed = { turbo, pace, road };
-  const phase = 0.95 + road / runnerStep;
+  if (!Number.isFinite(road) || road > 1e9) road = 0;
+  // Legs speed up with every boost but on a log curve with a ceiling, so
+  // the stride never strobes or looks frozen at absurd multipliers.
+  const level = Math.log2(Math.max(1, pace));
+  const gaitSpeed = Math.min(26, 4.4 * (1 + level * 0.75)) + power * 3;
+  gait += dt * gaitSpeed;
+  if (gait > 1e6) gait = 0;
+  window.__judSpeed = { turbo, pace, road, gait, level };
+  drawStreaks(dt, level);
+  const phase = 0.95 + gait / runnerStep;
   run(phase);
   body.rotation.y = 0.172 * sin(phase);
   head.rotation.y = 0.214 - body.rotation.y * 0.68;
@@ -880,6 +922,7 @@ function frame(now) {
     m.scale.set(0.038, 0.088, 0.038).multiplyScalar(sin(a * PI));
     m.rotation.z = i % 2 ? -1 : 1;
   });
+  body.rotation.x = 0.13 + Math.min(0.4, level * 0.05);
   pack.forEach(gallop);
   const gateZ = scrollCourse(power);
   // Two stages of damping ease into and out of a cut, including mid-turn
@@ -911,12 +954,17 @@ function frame(now) {
   span += (targetSpan - span) * ease;
   const fov = mobile ? 52 : 36;
   const distance = span / (2 * Math.tan((fov * PI) / 360));
-  camera.fov = fov + power * 4;
+  camera.fov = fov + power * 4 + Math.min(22, level * 3);
   camera.position.set(
     distance * sin(angle) * cos(altitude),
     1.57 + distance * sin(altitude),
     distance * cos(angle) * cos(altitude),
   );
+  if (level > 2) {
+    const k = Math.min(0.06, (level - 2) * 0.008);
+    camera.position.x += (Math.random() - 0.5) * k;
+    camera.position.y += (Math.random() - 0.5) * k;
+  }
   camera.lookAt(0, 1.57, 0);
   sky.position.copy(camera.position);
   sky.rotation.y = mobile ? 0.064 : 0;
