@@ -120,16 +120,29 @@ function showTurbo() {
     r.type = "button";
     r.textContent = "reset speed";
     r.style.cssText = "display:none;position:absolute;left:8px;bottom:-22px;z-index:3;height:auto;flex:none;box-shadow:none;transform:none;padding:0;background:none;border:0;color:inherit;opacity:.6;font-size:12px;text-decoration:underline;cursor:pointer";
-    r.onclick = () => {
-      turbo = 1;
-      showTurbo();
-    };
+    r.onclick = () => returnToEarth();
     const host = $(".actions");
     host.style.position = "relative";
     host.append(r);
   }
-  t.textContent = turbo > 1 ? `TURBO ×${turbo < 100 ? turbo.toFixed(1) : Math.round(turbo).toLocaleString()}` : "";
+  t.textContent = space.on ? "IN ORBIT" : turbo > 1 ? `TURBO ×${turbo < 100 ? turbo.toFixed(1) : Math.round(turbo).toLocaleString()}` : "";
   $("#turbo-reset").style.display = turbo > 1 ? "block" : "none";
+}
+function kmh() {
+  return 13.6 * pace + (boost > 0 ? 29 : 0);
+}
+function etaText() {
+  const sec = (42.195 / kmh()) * 3600,
+    label = $("#eta-label");
+  if (sec < 1) {
+    if (label) label.textContent = "Marathons/sec";
+    const m = 1 / sec;
+    return `${m < 10 ? m.toFixed(1) : Math.round(m).toLocaleString()}`;
+  }
+  if (label) label.textContent = "Marathon ETA";
+  if (sec < 60) return `${sec.toFixed(1)}s`;
+  if (sec < 3600) return `${Math.floor(sec / 60)}m ${String(Math.round(sec % 60)).padStart(2, "0")}s`;
+  return `${Math.floor(sec / 3600)}h ${String(Math.round((sec % 3600) / 60)).padStart(2, "0")}m`;
 }
 function telemetry() {
   const b = boost > 0 ? 1 : 0;
@@ -137,11 +150,11 @@ function telemetry() {
     ((13.6 + Math.sin(time * 3)) * pace + b * 29).toFixed(1),
     Math.round(152 + 4 * Math.sin(time) + b * 39),
     Math.round(87 + 2 * Math.cos(time) - b * 68),
-    4 + hype * 6,
+    etaText(),
   ].forEach(
     (v, i) =>
       (stats[i].innerHTML =
-        `${v} <small>${["km/h", "bpm", "%", ""][i]}</small>`),
+        `${i === 0 ? Number(v).toLocaleString("en", { maximumFractionDigits: 1 }) : v} <small>${["km/h", "bpm", "%", ""][i]}</small>`),
   );
 }
 telemetry();
@@ -999,6 +1012,390 @@ function frame(now) {
     width,
     height,
   );
-  renderer.render(scene, camera);
+  if (!spaceFrame(dt)) renderer.render(scene, camera);
 }
 requestAnimationFrame(frame);
+
+// ---------- Escape velocity + space game ----------
+const ESCAPE_KMH = 40270;
+const space = { on: false, launch: 0, game: false, over: false, score: 0, lives: 3, hit: 0, x: 0, y: 0, tx: 0, ty: 0, speed: 40 };
+let best = 0;
+try { best = Number(localStorage.getItem("jud-best")) || 0; } catch {}
+const gScene = new THREE.Scene();
+gScene.background = new THREE.Color(0x02030a);
+const gCam = new THREE.PerspectiveCamera(62, 1, 0.1, 600);
+gScene.add(new THREE.HemisphereLight(0xffffff, 0x334466, 1.9));
+const sunLight = new THREE.DirectionalLight(0xfff1d0, 2.2);
+sunLight.position.set(4, 6, 8);
+gScene.add(sunLight);
+// Starfield
+const starGeo = new THREE.BufferGeometry(), STARS = 1600, starPos = new Float32Array(STARS * 3);
+for (let i = 0; i < STARS; i++) {
+  starPos[i * 3] = (Math.random() - 0.5) * 160;
+  starPos[i * 3 + 1] = (Math.random() - 0.5) * 110;
+  starPos[i * 3 + 2] = -Math.random() * 300;
+}
+starGeo.setAttribute("position", new THREE.BufferAttribute(starPos, 3));
+const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.35, sizeAttenuation: true });
+gScene.add(new THREE.Points(starGeo, starMat));
+// Earth, atmosphere, moon, ringed planet
+const earth = new THREE.Mesh(new THREE.SphereGeometry(60, 48, 32), new THREE.MeshStandardMaterial({ color: 0x1f6fd6, emissive: 0x0a2a66, roughness: 0.8 }));
+earth.position.set(0, -92, -70);
+gScene.add(earth);
+const atmo = new THREE.Mesh(new THREE.SphereGeometry(63, 48, 32), new THREE.MeshBasicMaterial({ color: 0x66ccff, transparent: true, opacity: 0.22, side: THREE.BackSide, blending: THREE.AdditiveBlending }));
+atmo.position.copy(earth.position);
+gScene.add(atmo);
+for (let i = 0; i < 14; i++) {
+  const land = new THREE.Mesh(new THREE.SphereGeometry(5 + Math.random() * 6, 10, 8), new THREE.MeshStandardMaterial({ color: 0x3f9a4a, roughness: 1 }));
+  const a = Math.random() * PI * 2, b = Math.random() * PI * 0.5;
+  land.position.set(60 * cos(a) * sin(b), 60 * cos(b), 60 * sin(a) * sin(b)).multiplyScalar(0.97);
+  land.scale.set(1, 0.25, 1);
+  land.lookAt(0, 0, 0);
+  earth.add(land);
+}
+const moon = new THREE.Mesh(new THREE.SphereGeometry(7, 32, 24), new THREE.MeshStandardMaterial({ color: 0xd9d4c7, emissive: 0x222222 }));
+moon.position.set(48, 26, -230);
+gScene.add(moon);
+const ringed = new THREE.Group();
+ringed.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 24), new THREE.MeshStandardMaterial({ color: 0xe0a35a, emissive: 0x331a00 })));
+const ring = new THREE.Mesh(new THREE.RingGeometry(14, 21, 48), new THREE.MeshBasicMaterial({ color: 0xf5d29a, side: THREE.DoubleSide, transparent: true, opacity: 0.7 }));
+ring.rotation.x = 1.2;
+ringed.add(ring);
+ringed.position.set(-70, 30, -280);
+gScene.add(ringed);
+// The Justin-rocket
+const std = (c, e = 0) => new THREE.MeshStandardMaterial({ color: c, emissive: e, roughness: 0.5 });
+const rocket = new THREE.Group();
+gScene.add(rocket);
+const hull = new THREE.Group();
+hull.rotation.x = -PI / 2;
+rocket.add(hull);
+const fuse = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.5, 2.6, 24), std(0x169b62));
+hull.add(fuse);
+const band = new THREE.Mesh(new THREE.CylinderGeometry(0.635, 0.6, 0.4, 24), std(0xff8a1f));
+band.position.y = -0.55;
+hull.add(band);
+const bibTex = new THREE.CanvasTexture((() => {
+  const c = document.createElement("canvas"); c.width = 256; c.height = 160;
+  const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, 256, 160);
+  x.fillStyle = "#111"; x.font = "bold 92px sans-serif"; x.textAlign = "center"; x.fillText("JUD", 128, 112);
+  return c;
+})());
+bibTex.colorSpace = THREE.SRGBColorSpace;
+const bibPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.5), new THREE.MeshBasicMaterial({ map: bibTex }));
+bibPlane.position.set(0, 0.25, 0.63);
+bibPlane.rotation.x = 0;
+// bib faces up (toward chase camera) after hull rotation
+bibPlane.position.set(0, 0.2, 0.0);
+const bibHolder = new THREE.Group();
+bibHolder.add(bibPlane);
+bibPlane.position.set(0, 0, 0.64);
+hull.add(bibHolder);
+bibHolder.rotation.y = 0;
+for (let i = 0; i < 3; i++) {
+  const fin = new THREE.Group();
+  fin.rotation.y = (i * 2 * PI) / 3;
+  const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.9, 0.7), std(0xffc21a));
+  shoe.position.set(0, -1.05, 0.72);
+  shoe.rotation.x = 0.5;
+  fin.add(shoe);
+  hull.add(fin);
+}
+const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.55, 0.4, 20), std(0x333344));
+nozzle.position.y = -1.5;
+hull.add(nozzle);
+const flameMat = new THREE.MeshBasicMaterial({ color: 0xff7a1a, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
+const flame = new THREE.Mesh(new THREE.ConeGeometry(0.42, 2.2, 18, 1, true), flameMat);
+flame.rotation.x = PI;
+flame.position.y = -2.7;
+hull.add(flame);
+const core = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.3, 14), new THREE.MeshBasicMaterial({ color: 0xfff3b0, blending: THREE.AdditiveBlending, transparent: true }));
+core.rotation.x = PI;
+core.position.y = -2.2;
+hull.add(core);
+// Justin's head as the cockpit, looking back at the player
+const pilot = head.clone(true);
+pilot.position.set(0, 0.25, -1.2);
+pilot.rotation.set(-0.15, 0, 0);
+pilot.traverse((o) => { if (o.material && o.material.color && o.material.color.getHex() === 0x5cdcff) o.visible = false; });
+pilot.scale.setScalar(1.05);
+rocket.add(pilot);
+const domeMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.12, roughness: 0.05, metalness: 0, depthWrite: false });
+const dome = new THREE.Mesh(new THREE.SphereGeometry(0.95, 24, 18), domeMat);
+dome.position.set(0, 0.85, -1.2);
+rocket.add(dome);
+// Space dogs: clones of the actual pack, in helmets, on little jetpacks
+const crew = pack.filter((d) => !d.fan).slice(0, 6).map((d, i) => {
+  const g = new THREE.Group();
+  const body = d.dog.clone(true);
+  body.position.set(0, 0, 0);
+  body.rotation.y = PI;
+  g.add(body);
+  const helm = new THREE.Mesh(new THREE.SphereGeometry(0.42, 18, 14), domeMat);
+  helm.position.set(0, 0.35, -0.38);
+  g.add(helm);
+  const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.45, 10), std(0x9aa6b8));
+  pod.rotation.x = PI / 2;
+  pod.position.set(0, 0.25, 0.35);
+  g.add(pod);
+  const jet = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.8, 10, 1, true), flameMat);
+  jet.rotation.x = -PI / 2;
+  jet.position.set(0, 0.25, 0.95);
+  g.add(jet);
+  g.scale.setScalar(1.15);
+  const side = i % 2 ? 1 : -1, row = Math.floor(i / 2);
+  const off = new THREE.Vector3(side * (1.9 + row * 0.9), -0.5 + row * 0.75 * (row === 1 ? 1 : -0.6), 1.2 + row * 1.1);
+  g.position.copy(off);
+  gScene.add(g);
+  return { g, off, jet, spin: 0 };
+});
+// Collectibles + obstacles
+const things = [];
+function bone() {
+  const g = new THREE.Group(), m = std(0xffd54a, 0x6b4a00);
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 1, 10), m);
+  shaft.rotation.z = PI / 2;
+  g.add(shaft);
+  for (const x of [-0.55, 0.55]) for (const y of [-0.15, 0.15]) {
+    const k = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), m);
+    k.position.set(x, y, 0);
+    g.add(k);
+  }
+  return g;
+}
+function shamrock() {
+  const g = new THREE.Group(), m = std(0x2fdc6b, 0x0a5a20);
+  for (let i = 0; i < 3; i++) {
+    const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), m);
+    const a = (i * 2 * PI) / 3 + PI / 2;
+    leaf.position.set(cos(a) * 0.3, sin(a) * 0.3, 0);
+    leaf.scale.set(1, 1, 0.4);
+    g.add(leaf);
+  }
+  return g;
+}
+function asteroid() {
+  const m = new THREE.Mesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0x8a7f78, roughness: 1, flatShading: true }));
+  m.scale.set(0.9 + Math.random() * 0.8, 0.8 + Math.random() * 0.6, 0.9 + Math.random() * 0.7);
+  return m;
+}
+function satellite() {
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.7, 0.9), std(0xcccccc)));
+  for (const x of [-1, 1]) {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.05, 0.6), std(0x2848a8, 0x0a1844));
+    p.position.x = x * 0.95;
+    g.add(p);
+  }
+  return g;
+}
+const LANE_X = 7, LANE_Y = 4.2;
+function respawn(t, z) {
+  t.mesh.position.set((Math.random() * 2 - 1) * LANE_X, (Math.random() * 2 - 1) * LANE_Y, z);
+  t.mesh.visible = true;
+  t.hitDone = false;
+}
+for (let i = 0; i < 22; i++) {
+  const kind = i % 11 < 6 ? "good" : "bad";
+  const mesh = kind === "good" ? (i % 2 ? bone() : shamrock()) : i % 3 ? asteroid() : satellite();
+  const t = { mesh, kind, rx: Math.random() * 2, ry: Math.random() * 2 };
+  gScene.add(mesh);
+  respawn(t, -20 - i * 7);
+  things.push(t);
+}
+// HUD
+const hud = document.createElement("div");
+hud.id = "space-hud";
+hud.innerHTML = '<div class="sh-top"><div><b id="sh-score">0</b><small>SCORE</small></div><div><b id="sh-best">0</b><small>BEST</small></div><div><b id="sh-lives">❤❤❤</b><small>LIVES</small></div><div><b id="sh-speed">0</b><small>MARATHONS/SEC</small></div></div>' +
+  '<div id="sh-banner">ESCAPE VELOCITY REACHED!<span>Justin &amp; the dogs have left Earth</span></div>' +
+  '<div id="sh-hint">👆 Drag to steer · grab bones &amp; shamrocks · dodge rocks</div>' +
+  '<div id="sh-over"><h3>MISSION OVER</h3><p>Score <b id="sh-final">0</b></p><button id="sh-again">Play again</button><button id="sh-home">Back to Earth</button></div>' +
+  '<button id="sh-earth">🌍 Back to Earth</button>';
+$("#hero").append(hud);
+const flashEl = document.createElement("div");
+flashEl.id = "sh-flash";
+$("#hero").append(flashEl);
+$("#sh-earth").onclick = $("#sh-home").onclick = () => returnToEarth();
+$("#sh-again").onclick = () => startGame();
+function startGame() {
+  Object.assign(space, { game: true, over: false, score: 0, lives: 3, hit: 0, x: 0, y: 0, tx: 0, ty: 0, speed: 40 });
+  things.forEach((t, i) => respawn(t, -60 - i * 7));
+  document.body.classList.remove("sh-gameover");
+  updateHud();
+}
+function updateHud() {
+  $("#sh-score").textContent = space.score.toLocaleString();
+  $("#sh-best").textContent = best.toLocaleString();
+  $("#sh-lives").textContent = "❤".repeat(space.lives) + "♡".repeat(3 - space.lives);
+  const mps = kmh() / 3600 / 42.195;
+  $("#sh-speed").textContent = mps < 10 ? mps.toFixed(1) : Math.round(mps).toLocaleString();
+}
+// Steering: drag anywhere (touch first), plus keys
+const keys = {};
+addEventListener("keydown", (e) => {
+  if (!space.game) return;
+  keys[e.key.toLowerCase()] = true;
+  if (e.key.startsWith("Arrow") || e.key === " ") e.preventDefault();
+});
+addEventListener("keyup", (e) => (keys[e.key.toLowerCase()] = false));
+let steer = null;
+const hero = $("#hero");
+function toTarget(e) {
+  const r = hero.getBoundingClientRect();
+  if (steer) {
+    // Relative drag: the rocket follows your thumb's movement, so it never sits under it.
+    space.tx = THREE.MathUtils.clamp(steer.x + ((e.clientX - steer.cx) / r.width) * LANE_X * 3.2, -LANE_X, LANE_X);
+    space.ty = THREE.MathUtils.clamp(steer.y - ((e.clientY - steer.cy) / r.height) * LANE_Y * 3.2, -LANE_Y, LANE_Y);
+  }
+}
+hero.addEventListener("pointerdown", (e) => {
+  if (!space.game || e.target.closest("button")) return;
+  steer = { cx: e.clientX, cy: e.clientY, x: space.tx, y: space.ty };
+  document.body.classList.add("sh-touched");
+  try { hero.setPointerCapture(e.pointerId); } catch {}
+  e.preventDefault();
+}, { passive: false });
+hero.addEventListener("pointermove", (e) => { if (space.game && steer) { toTarget(e); e.preventDefault(); } }, { passive: false });
+const endSteer = () => (steer = null);
+hero.addEventListener("pointerup", endSteer);
+hero.addEventListener("pointercancel", endSteer);
+hero.addEventListener("touchmove", (e) => { if (space.game) e.preventDefault(); }, { passive: false });
+function launch() {
+  space.on = true;
+  space.launch = 0;
+  document.body.classList.add("space-launch");
+  $("#dispatch").textContent = "ESCAPE VELOCITY! 11.19 km/s. Dogs, hold on!";
+  showTurbo();
+}
+function returnToEarth() {
+  turbo = 1;
+  pace = 1;
+  boost = 0;
+  Object.assign(space, { on: false, launch: 0, game: false, over: false });
+  steer = null;
+  document.body.classList.remove("space-launch", "space-game", "sh-gameover", "sh-touched");
+  scene.fog.density = 0.019;
+  $("#hero").classList.remove("turbo");
+  $("#dispatch").textContent = "";
+  showTurbo();
+  telemetry();
+}
+window.__judSpace = space;
+window.__judReturn = returnToEarth;
+const tmp = new THREE.Vector3();
+function spaceFrame(dt) {
+  if (!space.on && kmh() >= ESCAPE_KMH) launch();
+  if (!space.on) return false;
+  space.launch += dt;
+  const L = space.launch;
+  if (!space.game) {
+    // Liftoff on the road: Justin and every dog pitch up and blast off together.
+    const lift = L * L * 2.2;
+    runner.position.y += lift;
+    runner.rotation.x = -Math.min(0.9, L * 0.6);
+    pack.forEach(({ root, fan }, i) => {
+      if (fan) return;
+      root.position.y = lift * (0.9 + (i % 4) * 0.08) + 0.3 * sin(time * 9 + i);
+      root.rotation.x = -Math.min(0.8, L * 0.55);
+    });
+    scene.fog.density = 0.019 * Math.max(0, 1 - L / 1.6);
+    if (L > 1.8) {
+      runner.rotation.x = 0;
+      pack.forEach(({ root }) => { root.position.y = 0; root.rotation.x = 0; });
+      document.body.classList.add("space-game");
+      startGame();
+    }
+    return false;
+  }
+  // ---- game ----
+  const w = hero.clientWidth, h = hero.clientHeight;
+  gCam.aspect = w / h;
+  gCam.fov = w < h ? 78 : 62;
+  gCam.updateProjectionMatrix();
+  renderer.setViewOffset ? 0 : 0;
+  camera.clearViewOffset && 0;
+  const kx = (keys.arrowright || keys.d ? 1 : 0) - (keys.arrowleft || keys.a ? 1 : 0),
+    ky = (keys.arrowup || keys.w ? 1 : 0) - (keys.arrowdown || keys.s ? 1 : 0);
+  if (kx || ky) {
+    space.tx = THREE.MathUtils.clamp(space.tx + kx * dt * 12, -LANE_X, LANE_X);
+    space.ty = THREE.MathUtils.clamp(space.ty + ky * dt * 9, -LANE_Y, LANE_Y);
+  }
+  const e = 1 - Math.exp(-dt * 12);
+  const px = space.x, py = space.y;
+  space.x += (space.tx - space.x) * e;
+  space.y += (space.ty - space.y) * e;
+  const vx = (space.x - px) / Math.max(dt, 1e-3), vy = (space.y - py) / Math.max(dt, 1e-3);
+  rocket.position.set(space.x, space.y, 0);
+  rocket.rotation.z = THREE.MathUtils.clamp(-vx * 0.05, -0.6, 0.6);
+  rocket.rotation.x = 0.45 + THREE.MathUtils.clamp(vy * 0.03, -0.4, 0.4);
+  const fl = 1 + 0.25 * sin(time * 40) + Math.min(1, Math.log2(Math.max(1, pace)) / 14);
+  flame.scale.set(1, fl, 1);
+  core.scale.set(1, fl, 1);
+  // Dogs follow in formation with a springy lag and paddle in zero-G
+  crew.forEach((c, i) => {
+    tmp.copy(c.off).add(rocket.position);
+    const k = 1 - Math.exp(-dt * (5 - i * 0.4));
+    c.g.position.lerp(tmp, k);
+    c.g.position.y += 0.012 * sin(time * 5 + i);
+    c.spin = Math.max(0, c.spin - dt);
+    c.g.rotation.set(0.15 * sin(time * 3 + i), c.spin * 12, 0.2 * sin(time * 2 + i));
+    c.jet.scale.y = 0.8 + 0.4 * sin(time * 50 + i);
+  });
+  pack.forEach((d, i) => { if (!d.fan) {} });
+  // World speed grows gently with score and with extra turbo clicks
+  const extra = Math.log2(Math.max(1, pace / 3000));
+  space.speed = Math.min(90, 24 + space.score / 150 + extra * 5);
+  const v = space.speed * dt;
+  const p = starGeo.attributes.position.array;
+  for (let i = 0; i < STARS; i++) {
+    p[i * 3 + 2] += v * 2.2;
+    if (p[i * 3 + 2] > 8) p[i * 3 + 2] -= 308;
+  }
+  starGeo.attributes.position.needsUpdate = true;
+  starMat.size = 0.3 + Math.min(0.5, space.speed / 220);
+  earth.rotation.y += dt * 0.03;
+  ringed.rotation.y += dt * 0.1;
+  for (const t of things) {
+    t.mesh.position.z += v;
+    t.mesh.rotation.x += dt * t.rx;
+    t.mesh.rotation.y += dt * (t.kind === "good" ? 3 : t.ry);
+    const m = t.mesh.position;
+    if (!space.over && !t.hitDone && Math.abs(m.z) < 1.2 && !(t.kind === "bad" && space.hit > 0)) {
+      const dx = m.x - space.x, dy = m.y - space.y;
+      const r = t.kind === "good" ? 1.8 : 1.05;
+      if (dx * dx + dy * dy < r * r) {
+        t.hitDone = true;
+        t.mesh.visible = false;
+        if (t.kind === "good") {
+          space.score += 100;
+          crew.forEach((c) => (c.spin = 0.5));
+          flashEl.className = "good";
+        } else {
+          space.lives -= 1;
+          space.hit = 1.5;
+          flashEl.className = "bad";
+          if (space.lives <= 0) {
+            space.over = true;
+            best = Math.max(best, space.score);
+            try { localStorage.setItem("jud-best", best); } catch {}
+            $("#sh-final").textContent = space.score.toLocaleString();
+            document.body.classList.add("sh-gameover");
+          }
+        }
+        void flashEl.offsetWidth;
+        flashEl.classList.add("on");
+        setTimeout(() => flashEl.classList.remove("on"), 160);
+      }
+    }
+    if (m.z > 10) respawn(t, -150 - Math.random() * 30);
+  }
+  if (!space.over) space.score += Math.round(dt * 10);
+  space.hit = Math.max(0, space.hit - dt);
+  const shake = Math.max(0, space.hit - 1.05) * 1.2;
+  rocket.visible = space.hit <= 0 || Math.floor(space.hit * 12) % 2 === 0;
+  gCam.position.set(space.x * 0.6 + (Math.random() - 0.5) * shake, space.y * 0.6 + 3.2 + (Math.random() - 0.5) * shake, w < h ? 15 : 12.5);
+  gCam.lookAt(space.x * 0.7, space.y * 0.7, -6);
+  if (Math.round(time * 4) % 2 === 0) updateHud();
+  renderer.render(gScene, gCam);
+  return true;
+}

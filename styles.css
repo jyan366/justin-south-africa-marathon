@@ -883,3 +883,35 @@ canvas:active {
     font-size: 17px;
   }
 }
+
+/* ---------- space game ---------- */
+#space-hud, #sh-flash { display: none; }
+body.space-game { overflow: hidden; }
+body.space-game #hero { position: fixed; inset: 0; z-index: 60; height: 100dvh; min-height: 0; touch-action: none; overscroll-behavior: none; }
+body.space-game #hero canvas { touch-action: none; cursor: crosshair; }
+body.space-game #hero > :not(canvas):not(#space-hud):not(#sh-flash) { display: none !important; }
+body.space-game #space-hud { display: block; position: absolute; inset: 0; z-index: 5; pointer-events: none; color: #fff; font-family: inherit; }
+#space-hud .sh-top { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 10px; right: 10px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+#space-hud .sh-top div { background: #0009; border: 1px solid #ffffff22; border-radius: 10px; padding: 6px 4px; text-align: center; backdrop-filter: blur(4px); min-width: 0; }
+#space-hud .sh-top b { display: block; font-size: clamp(15px, 4.4vw, 24px); line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #ffd23f; }
+#space-hud .sh-top small { display: block; font-size: 9px; letter-spacing: .08em; opacity: .75; white-space: nowrap; }
+#sh-banner { position: absolute; top: 76px; left: 0; right: 0; text-align: center; font-weight: 800; font-size: clamp(18px, 5.4vw, 34px); color: #7dffb2; text-shadow: 0 2px 12px #000; animation: shBanner 4s forwards; }
+#sh-banner span { display: block; font-size: .5em; color: #fff; font-weight: 600; }
+@keyframes shBanner { 0%{opacity:0;transform:scale(.6)} 12%{opacity:1;transform:scale(1.08)} 20%{transform:scale(1)} 80%{opacity:1} 100%{opacity:0} }
+#sh-hint { position: absolute; bottom: calc(84px + env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center; font-size: 14px; opacity: .9; text-shadow: 0 1px 6px #000; transition: opacity .6s; padding: 0 16px; }
+body.sh-touched #sh-hint { opacity: 0; }
+#sh-earth { pointer-events: auto; position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(18px + env(safe-area-inset-bottom)); height: 48px; padding: 0 22px; border-radius: 24px; border: 0; background: #fffaf0; color: #111; font-weight: 800; font-size: 16px; box-shadow: 0 4px 16px #0008; }
+#sh-over { display: none; pointer-events: auto; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(86vw, 340px); background: #0b0f1ee6; border: 1px solid #ffffff33; border-radius: 18px; padding: 22px; text-align: center; }
+body.sh-gameover #sh-over { display: block; }
+body.sh-gameover #sh-earth, body.sh-gameover #sh-hint { display: none; }
+#sh-over h3 { margin: 0 0 6px; font-size: 28px; color: #ff6b6b; }
+#sh-over p { margin: 0 0 16px; font-size: 18px; }
+#sh-over button { display: block; width: 100%; height: 50px; margin-top: 10px; border-radius: 12px; border: 0; font-weight: 800; font-size: 17px; }
+#sh-again { background: #ffd23f; color: #111; }
+#sh-home { background: #2fdc8f; color: #111; }
+body.space-game #sh-flash { display: block; position: absolute; inset: 0; z-index: 4; pointer-events: none; opacity: 0; transition: opacity .25s; }
+#sh-flash.good { background: radial-gradient(#ffd23f55, transparent 70%); }
+#sh-flash.bad { background: radial-gradient(transparent 40%, #ff2a2a88); }
+#sh-flash.on { opacity: 1; transition: none; }
+
+body.space-game #hero canvas + canvas { opacity: .2; }
