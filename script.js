@@ -67,14 +67,39 @@ $("#boost").onclick = () => {
     localStorage.setItem("jc-hype", hype);
   } catch {}
   boost = 4;
+  turbo = turbo < 1.5 ? 2 : Math.min(1e6, turbo * 1.6);
+  showTurbo();
   $("#hero").classList.add("turbo");
   burst();
   telemetry();
 };
+let turbo = 1,
+  pace = 1;
+function showTurbo() {
+  let t = $("#turbo-level");
+  if (!t) {
+    t = document.createElement("small");
+    t.id = "turbo-level";
+    t.style.cssText = "display:block;font-size:.7em;opacity:.85;margin-top:2px";
+    $("#boost").append(t);
+    const r = document.createElement("button");
+    r.id = "turbo-reset";
+    r.type = "button";
+    r.textContent = "reset speed";
+    r.style.cssText = "display:none;margin-top:6px;background:none;border:0;color:inherit;opacity:.6;font-size:12px;text-decoration:underline;cursor:pointer";
+    r.onclick = () => {
+      turbo = 1;
+      showTurbo();
+    };
+    $("#boost").after(r);
+  }
+  t.textContent = turbo > 1 ? `TURBO ×${turbo < 100 ? turbo.toFixed(1) : Math.round(turbo).toLocaleString()}` : "";
+  $("#turbo-reset").style.display = turbo > 1 ? "block" : "none";
+}
 function telemetry() {
   const b = boost > 0 ? 1 : 0;
   [
-    (13.6 + Math.sin(time * 3) + b * 29).toFixed(1),
+    ((13.6 + Math.sin(time * 3)) * pace + b * 29).toFixed(1),
     Math.round(152 + 4 * Math.sin(time) + b * 39),
     Math.round(87 + 2 * Math.cos(time) - b * 68),
     4 + hype * 6,
@@ -791,8 +816,9 @@ function scrollCourse(power) {
   track.position.z = -(road % stretch);
   for (const item of track.children) {
     const worldZ = item.position.z + track.position.z;
-    if (worldZ < -stretch / 2) item.position.z += stretch;
-    else if (worldZ >= stretch / 2) item.position.z -= stretch;
+    if (worldZ < -stretch / 2 || worldZ >= stretch / 2)
+      item.position.z -=
+        Math.floor((worldZ + stretch / 2) / stretch) * stretch;
   }
   grass.position.z = stretch / 2 - ((road + stretch / 2) % stretch);
   verge.position.z = grass.position.z + stretch;
@@ -833,7 +859,10 @@ function frame(now) {
     $("#dispatch").textContent = "";
   }
   const power = Math.min(1, Math.max(0, boost) * 2);
-  road += dt * (4.4 + power * 8);
+  pace += (turbo - pace) * Math.min(1, dt * 1.5);
+  road += dt * (4.4 * pace + power * 8);
+  if (!Number.isFinite(road)) road = 0;
+  window.__judSpeed = { turbo, pace, road };
   const phase = 0.95 + road / runnerStep;
   run(phase);
   body.rotation.y = 0.172 * sin(phase);
