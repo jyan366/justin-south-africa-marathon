@@ -4,7 +4,7 @@ const $ = (s) => document.querySelector(s),
   canvas = $("canvas"),
   slider = $("input"),
   stats = document.querySelectorAll("#stats strong");
-const race = Date.parse("2027-02-28T06:00:00+02:00");
+const race = Date.parse("2027-02-28T05:00:00+02:00");
 function countdown() {
   let seconds = Math.max(0, Math.ceil((race - Date.now()) / 1000));
   $("#clock").innerHTML = ["Days", "Hours", "Mins", "Secs"]
@@ -47,7 +47,6 @@ let hype = 0,
   drag = 0,
   angle = 0.43,
   time = 0,
-  phase = 0.95,
   road = 0;
 try {
   hype = Number(localStorage.getItem("jc-hype")) || 0;
@@ -90,6 +89,7 @@ setInterval(telemetry, 250);
 const buttons = document.querySelectorAll("nav button");
 buttons.forEach((button, i) => {
   button.onclick = () => {
+    if (i === 2) orbit = angle;
     mode = i;
     drag = 0;
     buttons.forEach((b) => b.setAttribute("aria-pressed", b === button));
@@ -207,9 +207,11 @@ function shadow(p, w, d) {
   mesh(p, new THREE.PlaneGeometry(w, d), shade, 0, 0.012, 0).rotation.x =
     -PI / 2;
 }
-scene.add(new THREE.HemisphereLight(0xfff4ef, 0xffb3a5, 1.6));
-place(scene, new THREE.DirectionalLight(0xfff2d6, 1.85), 4, 7, 5);
-place(scene, new THREE.DirectionalLight(0xffb235, 4.2), 2, 3, -5);
+scene.add(new THREE.HemisphereLight(0xfff2eb, 0xffa690, 1.55));
+place(scene, new THREE.DirectionalLight(0xffefd8, 1.9), 4, 7, 5);
+// Low, warm backlight from the setting sun, with a softer edge on the chase side.
+place(scene, new THREE.DirectionalLight(0xffaa45, 4.8), -1.5, 1.7, -6);
+place(scene, new THREE.DirectionalLight(0xffbf79, 1.15), -5, 2, 3);
 const gleam = new THREE.MeshBasicMaterial({ color: 0xffffff }),
   dark = new THREE.MeshStandardMaterial({ color: 0x160e1b, roughness: 0.28 });
 function eye(p, x, y, z, size) {
@@ -223,6 +225,8 @@ function eye(p, x, y, z, size) {
   return e;
 }
 // Justin faces +Z. Each limb pivots at the joint above it.
+const thighLength = 0.48,
+  shinLength = 0.47;
 const runner = group(scene),
   body = group(runner),
   head = group(body, 0, 1.17, 0.09),
@@ -297,8 +301,7 @@ for (const s of sides) {
   const arm = group(body, s * 0.365, 0.703, 0),
     elbow = group(arm, 0, -0.375, 0),
     thigh = group(runner, s * 0.175, 0, 0),
-    knee = group(thigh, 0, -0.48, 0);
-  limbs.push({ s, arm, elbow, thigh, knee });
+    knee = group(thigh, 0, -thighLength, 0);
   arm.rotation.z = s * 0.24;
   elbow.rotation.x = -1.42;
   oval(body, gold, s * 0.323, 0.674, 0, 0.112, 0.168, 0.184);
@@ -316,7 +319,9 @@ for (const s of sides) {
   box(thigh, gold, s * 0.179, -0.131, 0, 0.012, 0.3, 0.037);
   oval(knee, skin, 0, -0.166, 0, 0.11, 0.288, 0.119);
   mesh(knee, cylinder, white, 0, -0.358, 0, 0.106, 0.185, 0.107);
-  const shoe = group(knee, 0, -0.47, 0.062);
+  const ankle = group(knee, 0, -shinLength, 0),
+    shoe = group(ankle, 0, 0, 0.062);
+  limbs.push({ s, arm, thigh, knee, ankle });
   oval(shoe, gold, 0, 0, 0.024, 0.17, 0.151, 0.3);
   oval(shoe, white, 0, -0.075, 0.035, 0.18, 0.091, 0.321);
   for (let j = 0; j < 3; j++)
@@ -392,8 +397,9 @@ function dog(i, x, z, fan = false) {
     dog = group(root),
     face = group(dog, 0, 0.32, 0.382),
     tail = group(dog, 0, 0.05, -0.35),
-    legs = [];
-  pack.push({ root, dog, tail, face, legs, fan, z });
+    legs = [],
+    ears = [];
+  pack.push({ root, dog, tail, face, legs, ears, fan, z });
   shadow(root, 1.04, 1.73);
   oval(dog, coat, 0, 0, 0, 0.265, 0.288, 0.539);
   oval(dog, fur, 0, 0.011, 0.296, 0.24, 0.254, 0.251);
@@ -426,9 +432,11 @@ function dog(i, x, z, fan = false) {
         0,
       ).rotation.z = -s * 0.275;
       oval(face, fur, s * 0.15, 0.028, 0.212, 0.158, 0.186, 0.08);
-    } else
-      oval(face, ear, s * 0.334, 0.025, 0, 0.138, 0.26, 0.159).rotation.z =
-        s * 0.31;
+    } else {
+      const pivot = group(face, s * 0.279, 0.195, 0);
+      oval(pivot, ear, 0, -0.18, 0, 0.138, 0.26, 0.159);
+      ears.push({ pivot, s });
+    }
     if (i % 4 === 1) {
       oval(face, ink, -0.138, 0.096, 0.226, 0.139, 0.161, 0.071);
       for (let j = 0; j < 3; j++)
@@ -446,10 +454,11 @@ function dog(i, x, z, fan = false) {
     eye(face, s * 0.137, 0.062, 0.28, 0.742);
     oval(face, fur, s * 0.066, -0.103, 0.312, 0.126, 0.099, 0.101);
     for (const dir of sides) {
-      const leg = group(dog, s * 0.159, -0.05, dir * 0.283);
-      legs.push({ leg, s, dir });
-      oval(leg, coat, 0, -0.123, 0, 0.081, 0.224, 0.091);
-      oval(leg, fur, 0, -0.312, 0.032, 0.093, 0.081, 0.134);
+      const leg = group(root, s * 0.159, 0, dir * 0.283),
+        shin = oval(leg, coat, 0, -0.123, 0, 0.081, 0.224, 0.091),
+        paw = group(leg, 0, -0.312, 0);
+      oval(paw, fur, 0, 0, 0.032, 0.093, 0.081, 0.134);
+      legs.push({ leg, shin, paw, s, dir });
     }
   }
   oval(face, dark, 0, -0.038, 0.403, 0.098, 0.073, 0.065);
@@ -517,10 +526,12 @@ const asphalt = paint(512, 512, (c) => {
   }
 }).map;
 asphalt.wrapT = THREE.RepeatWrapping;
+const roadLength = 176;
 asphalt.repeat.y = 22;
+asphalt.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
 mesh(
   scene,
-  new THREE.PlaneGeometry(8, 176),
+  new THREE.PlaneGeometry(8, roadLength),
   new THREE.MeshStandardMaterial({ map: asphalt }),
   0,
   0,
@@ -605,44 +616,52 @@ for (let i = 0; i < grass.count; i += 4) {
   }
 }
 scene.add(grass);
-const verge = grass.clone();
-scene.add(verge);
+const verge = grass.clone(),
+  rearVerge = grass.clone();
+scene.add(verge, rearVerge);
 const gates = [
   "1K",
   "5K",
   "10K",
   "21.1K HALF",
   "30K THE WALL",
-  "42.2K VEREENIGING!",
+  "42.2K PIETERMARITZBURG!",
 ];
-const arch = group(scene),
-  glow = new THREE.MeshBasicMaterial({ color: gold });
-for (const s of sides) {
-  box(arch, green, s * 3.61, 2.25, 0, 0.32, 4.5, 0.4);
-  box(arch, glow, s * 3.4, 2.25, 0, 0.075, 4.5, 0.42);
-}
-box(arch, glow, 0, 4.35, 0, 7.56, 1.09, 0.4);
-const banners = gates.map((label) =>
-  paint(1536, 192, (c) => {
-    c.fillStyle = "#063c31";
-    c.fillRect(0, 0, 1536, 192);
-    c.fillStyle = "#fffbcf";
-    c.textAlign = "center";
-    c.font = "900 144px sans-serif";
-    c.fillText(label, 768, 150, 1460);
-  }),
+const banners = gates.map(
+  (label) =>
+    paint(1536, 192, (c) => {
+      c.fillStyle = "#063c31";
+      c.fillRect(0, 0, 1536, 192);
+      c.fillStyle = "#fffbcf";
+      c.textAlign = "center";
+      c.font = "900 144px sans-serif";
+      c.fillText(label, 768, 150, 1460);
+    }).map,
 );
-const signs = sides.map((s) => {
-  const sign = mesh(
-    arch,
-    new THREE.PlaneGeometry(7.43, 0.95),
-    banners[0],
-    0,
-    4.35,
-    s * 0.21,
-  );
-  if (s < 0) sign.rotation.y = PI;
-  return sign;
+// Keep the departing and approaching gates alive together. Recycle only
+// beyond the fade distance, so either side is readable throughout an orbit.
+const firstGate = 47,
+  gateSpacing = 72;
+const arches = [0, 1].map(() => {
+  const arch = group(scene),
+    post = new THREE.MeshStandardMaterial({ color: green, transparent: true }),
+    glow = new THREE.MeshBasicMaterial({ color: gold, transparent: true }),
+    sign = new THREE.MeshBasicMaterial({ map: banners[0], transparent: true });
+  for (const s of sides) {
+    box(arch, post, s * 3.61, 2.25, 0, 0.32, 4.5, 0.4);
+    box(arch, glow, s * 3.4, 2.25, 0, 0.075, 4.5, 0.42);
+    const panel = mesh(
+      arch,
+      new THREE.PlaneGeometry(7.43, 0.95),
+      sign,
+      0,
+      4.35,
+      s * 0.21,
+    );
+    if (s < 0) panel.rotation.y = PI;
+  }
+  box(arch, glow, 0, 4.35, 0, 7.56, 1.09, 0.4);
+  return { arch, post, glow, sign };
 });
 const flash = place(scene, new THREE.PointLight(0xffcc33, 0, 9), 0, 3, 0);
 let width, height, mobile;
@@ -659,12 +678,150 @@ window.addEventListener("resize", resize);
 const forward = new THREE.Vector3();
 let orbit = 0,
   altitude = -0.03,
-  span = 5.28,
+  span,
+  targetAngle = angle,
+  targetAltitude = altitude,
+  targetSpan,
   prev = performance.now(),
   visible = true;
 new IntersectionObserver(([entry]) => (visible = entry.isIntersecting)).observe(
   canvas,
 );
+// Phase zero is mid-stance. A planted foot travels exactly -1 unit per
+// unit of road. During flight, ease it forward by one whole stride before
+// touchdown, matching the ground velocity at both ends of the swing.
+const runnerStep = 0.44,
+  dogStep = 0.36,
+  stance = 0.27;
+function footPath(a, step, halfContact, kick) {
+  const stride = 2 * PI * step,
+    d = (a % (2 * PI)) * step,
+    u = THREE.MathUtils.clamp(
+      (d - halfContact) / (stride - 2 * halfContact),
+      0,
+      1,
+    ),
+    swing = u * u * (3 - 2 * u - kick * (1 - u) ** 2);
+  return {
+    z: stride * swing - d,
+    lift: 1 - cos(PI * u) ** 6,
+    swingPhase: 2 * PI * u,
+  };
+}
+function run(phase) {
+  runner.position.y = 0.99 + 0.11 * sin(phase) ** 2;
+  for (const { s, arm, thigh, knee, ankle } of limbs) {
+    const a = phase + (s < 0 ? PI : 0),
+      { z, lift, swingPhase } = footPath(a, runnerStep, stance, 1.6),
+      down = runner.position.y - 0.166 - lift * (0.32 + 0.14 * sin(swingPhase));
+    // Solve the two rigid links to the ankle. A positive X rotation
+    // sends a downward-pointing leg toward -Z, with the knee flexing back.
+    const bend = Math.acos(
+      THREE.MathUtils.clamp(
+        (down * down + z * z - thighLength ** 2 - shinLength ** 2) /
+          (2 * thighLength * shinLength),
+        -1,
+        1,
+      ),
+    );
+    thigh.rotation.x =
+      Math.atan2(-z, down) -
+      Math.atan2(shinLength * sin(bend), thighLength + shinLength * cos(bend));
+    knee.rotation.x = bend;
+    ankle.rotation.x =
+      lift * (0.37 + 0.51 * sin(swingPhase)) - thigh.rotation.x - bend;
+    arm.rotation.x = 0.49 + 0.88 * cos(a + 0.85);
+  }
+  // Each half of the pool follows one shoe's last contact patch.
+  dust.forEach((m, i) => {
+    const s = i % 2 ? 1 : -1,
+      a = phase + (s < 0 ? PI : 0),
+      travelled = ((a + stance / runnerStep) % (2 * PI)) * runnerStep,
+      age = travelled / (1.4 + (i % 5) * 0.18);
+    m.visible = age < 1;
+    if (!m.visible) return;
+    const size = (0.054 + 0.009 * (i % 7)) * sin(PI * Math.sqrt(age));
+    m.position.set(
+      s * (0.175 + age * (0.14 + 0.48 * sin(i * 4.7))),
+      0.025 + size + age * (0.08 + 0.24 * cos(i) ** 2),
+      stance - 0.09 - travelled - age * 0.38 * sin(i * 2.4),
+    );
+    m.scale.set(size, size * 0.78, size);
+  });
+}
+function gallop({ root, dog, tail, legs, ears, face, fan, z }, i) {
+  const drift = fan ? 0 : 0.173 * sin(time * 2 + i);
+  // A dog's forward surge adds to the ground speed under its paws.
+  const t = (fan ? time * 8 : (road + drift) / dogStep) + i * 1.87 + 1.15;
+  if (!fan) root.position.z = z + drift;
+  const bounce = sin(t) ** 2;
+  dog.position.y = fan ? 0.448 + 0.32 * bounce : 0.408 + 0.074 * bounce;
+  const stretchY = 0.955 + 0.09 * bounce;
+  dog.scale.set(1 / Math.sqrt(stretchY), stretchY, 1 / Math.sqrt(stretchY));
+  face.rotation.z = 0.107 * sin(t);
+  tail.rotation.y = sin(t * 2) * 1.28;
+  for (const { pivot, s } of ears) {
+    pivot.rotation.x = 0.38 + 0.24 * sin(2 * t - 0.8);
+    pivot.rotation.z = s * (0.4 + 0.19 * cos(2 * t - 0.6 + s * 0.13));
+  }
+  for (const { leg, shin, paw, s, dir } of legs) {
+    leg.position.y = dog.position.y - 0.05;
+    if (fan) {
+      leg.rotation.x = dir > 0 ? -2.3 + 0.32 * sin(t) : 0.13 * sin(t);
+      continue;
+    }
+    const a = t + (dir < 0 ? PI : 0) + s * 0.21,
+      foot = footPath(a, dogStep, 0.15, 0),
+      // Fold the paw toward its own end of the body during recovery.
+      reach = THREE.MathUtils.lerp(foot.z, dir * 0.31, 0.4 * foot.lift),
+      down = leg.position.y - 0.081 - 0.125 * foot.lift,
+      length = Math.hypot(down, reach);
+    leg.rotation.x = Math.atan2(-reach, down);
+    shin.scale.y = (0.224 * length) / 0.312;
+    shin.position.y = (-0.123 * length) / 0.312;
+    paw.position.y = -length;
+    paw.rotation.x = -leg.rotation.x;
+  }
+}
+function scrollCourse(power) {
+  // Plane rotated -PI/2: v = 0.5 - z / roadLength. Keep the sampled
+  // repeat*v + offset constant as a mark travels from z to z - road.
+  const tile = roadLength / asphalt.repeat.y;
+  asphalt.offset.y = -(road % tile) / tile;
+  track.position.z = -(road % stretch);
+  for (const item of track.children) {
+    const worldZ = item.position.z + track.position.z;
+    if (worldZ < -stretch / 2) item.position.z += stretch;
+    else if (worldZ >= stretch / 2) item.position.z -= stretch;
+  }
+  grass.position.z = stretch / 2 - ((road + stretch / 2) % stretch);
+  verge.position.z = grass.position.z + stretch;
+  rearVerge.position.z = grass.position.z - stretch;
+  pack.forEach(({ root, fan, z }, i) => {
+    if (!fan) return;
+    const loop = i < 8 ? stretch : 16;
+    root.visible = i < 8 || power > 0;
+    root.position.z = loop / 2 - ((road - z + loop / 2) % loop);
+  });
+  flash.intensity = 0;
+  let nearestZ = Infinity;
+  arches.forEach(({ arch, sign, glow }, i) => {
+    const first = firstGate + i * gateSpacing,
+      laps = Math.max(
+        0,
+        Math.floor((road - first + gateSpacing) / (2 * gateSpacing)),
+      ),
+      index = 2 * laps + i;
+    arch.position.z = first + 2 * laps * gateSpacing - road;
+    if (Math.abs(arch.position.z) < Math.abs(nearestZ))
+      nearestZ = arch.position.z;
+    sign.map = banners[index % gates.length];
+    const light = Math.max(0, 1 - Math.abs(arch.position.z) * 1.6);
+    flash.intensity += light * 64;
+    glow.color.set(gold).lerp(gleam.color, light);
+  });
+  return nearestZ;
+}
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, Math.max(0, (now - prev) / 1000));
@@ -676,30 +833,14 @@ function frame(now) {
     $("#dispatch").textContent = "";
   }
   const power = Math.min(1, Math.max(0, boost) * 2);
-  phase += dt * (10 + power * 9);
   road += dt * (4.4 + power * 8);
-  const bounce = Math.abs(sin(phase));
-  runner.position.y = 1.084 + 0.094 * bounce;
+  const phase = 0.95 + road / runnerStep;
+  run(phase);
   body.rotation.y = 0.172 * sin(phase);
   head.rotation.y = 0.214 - body.rotation.y * 0.68;
   head.rotation.z = 0.049 * cos(phase);
   grin.scale.y = 1 + 0.38 * power;
   eyes.forEach((e) => (e.scale.y = 1.22 * (time % 3.8 > 3.68 ? 0.13 : 1)));
-  for (const { s, arm, thigh, knee } of limbs) {
-    const a = phase + (s < 0 ? PI : 0);
-    thigh.rotation.x = -0.36 - 0.89 * sin(a);
-    knee.rotation.x = 0.81 + 0.73 * cos(a + 0.18);
-    arm.rotation.x = 0.55 + sin(a) * 0.947;
-  }
-  dust.forEach((m, i) => {
-    const a = (phase * 0.24 + i * 0.137) % 1;
-    m.position.set(
-      (i % 2 ? 1 : -1) * (0.18 + a * 0.55),
-      0.104 + a * 0.28,
-      -0.38 - a * 2.2,
-    );
-    m.scale.setScalar(0.155 * sin(a * PI));
-  });
   sweat.forEach((m, i) => {
     const a = (phase * 0.18 + i / 6) % 1;
     m.position.set(
@@ -710,46 +851,35 @@ function frame(now) {
     m.scale.set(0.038, 0.088, 0.038).multiplyScalar(sin(a * PI));
     m.rotation.z = i % 2 ? -1 : 1;
   });
-  pack.forEach(({ root, dog, tail, legs, face, fan, z }, i) => {
-    const t = phase * 1.21 + i * 1.87;
-    if (fan) {
-      root.visible = i < 8 || power > 0;
-      root.position.z =
-        i >= 8 ? ((z + road + 36) % 16) - 8 : ((z + road + 28) % 56) - 28;
-    } else root.position.z = z + 0.173 * sin(time * 2 + i);
-    dog.position.y = 0.429 + (fan ? 0.32 : 0.128) * Math.abs(sin(t));
-    face.rotation.z = 0.107 * sin(t);
-    tail.rotation.y = sin(t * 2) * 1.28;
-    for (const { leg, s, dir } of legs)
-      leg.rotation.x =
-        fan && dir > 0
-          ? -2.3 + 0.32 * sin(t)
-          : dir * 0.964 * sin(t + s * 0.523);
-  });
-  asphalt.offset.y = (road % 8) / 8;
-  grass.position.z = ((road + 28) % stretch) - 28;
-  verge.position.z =
-    grass.position.z + (grass.position.z > 0 ? -stretch : stretch);
-  track.position.z = road % stretch;
-  track.children.forEach((m) => {
-    if (m.position.z + track.position.z > 28) m.position.z -= stretch;
-    else if (m.position.z + track.position.z < -28) m.position.z += stretch;
-  });
-  arch.position.z = ((road + 5) % 72) - 52;
-  signs.forEach((m) => (m.material = banners[Math.floor((road + 5) / 72) % 6]));
-  const light = Math.max(0, 1 - Math.abs(arch.position.z) * 1.6);
-  flash.intensity = light * 64;
-  glow.color.set(light ? white : gold);
-  const ease = 1 - Math.exp(-dt * 5);
+  pack.forEach(gallop);
+  const gateZ = scrollCourse(power);
+  // Two stages of damping ease into and out of a cut, including mid-turn
+  // reversals. Follow the short arc across the angle wrap.
+  const ease = 1 - Math.exp(-dt * 6.6);
   if (mode === 2) orbit += dt * 0.46;
-  else orbit = angle - 0.43 - drag;
-  const target = [0.43, PI + 0.15, orbit + 0.43][mode] + drag;
-  angle += Math.atan2(sin(target - angle), cos(target - angle)) * ease;
-  altitude += ([-0.03, 0.292, 0.632][mode] - altitude) * ease;
+  // Pull back briefly as the banner comes into the side camera's view.
+  // Leave manual orbits alone and keep the normal hero framing between gates.
+  const reveal =
+    mode === 0 && !drag
+      ? 1 - THREE.MathUtils.smoothstep(Math.abs(gateZ + 1), 5, 14)
+      : 0;
+  const sideAngle = 0.43 - reveal * (mobile ? 0.38 : 0.26);
+  const delta = [sideAngle, PI + 0.08, orbit][mode] + drag - targetAngle;
+  targetAngle += Math.atan2(sin(delta), cos(delta)) * ease;
+  targetAltitude +=
+    ([-0.03 + reveal * (mobile ? 0.18 : 0.08), 0.17, 0.632][mode] -
+      targetAltitude) *
+    ease;
+  angle += (targetAngle - angle) * ease;
+  altitude += (targetAltitude - altitude) * ease;
   const framing = mobile
     ? Math.max(9.4, (5.25 * height) / width)
     : Math.max(5.23, (7.25 * height) / width);
-  span += (framing + [0, 1.57, 3.8][mode] - span) * (time < 0.12 ? 1 : ease);
+  if (span == null) span = targetSpan = framing;
+  targetSpan +=
+    (framing + [reveal * (mobile ? 3.1 : 1.9), 1.95, 3.8][mode] - targetSpan) *
+    ease;
+  span += (targetSpan - span) * ease;
   const fov = mobile ? 52 : 36;
   const distance = span / (2 * Math.tan((fov * PI) / 360));
   camera.fov = fov + power * 4;
@@ -770,13 +900,25 @@ function frame(now) {
   }
   for (const { root, fan } of pack)
     if (fan && forward.dot(root.position) > 3.45) root.visible = false;
-  arch.visible = arch.position.z * forward.z < 3.1;
+  for (const { arch, glow, post, sign } of arches) {
+    const z = arch.position.z;
+    const opacity =
+      (1 - THREE.MathUtils.smoothstep(Math.abs(z), 48, 69)) *
+      (1 -
+        THREE.MathUtils.smoothstep(
+          z * forward.z,
+          1,
+          Math.max(5.5, Math.abs(z) * 0.9),
+        ));
+    arch.visible = opacity > 0;
+    glow.opacity = post.opacity = sign.opacity = opacity;
+  }
 
   camera.setViewOffset(
     width,
     height,
-    width * ((mobile ? 0 : -0.177) + power * 0.009 * sin(now)),
-    height * ((mobile ? 0.012 : 0.088) + power * 0.006 * cos(now)),
+    width * ((mobile ? 0 : -0.177) + power * 0.004 * sin(phase)),
+    height * ((mobile ? 0.012 : 0.088) + power * 0.003 * cos(phase)),
     width,
     height,
   );
