@@ -1218,11 +1218,18 @@ function respawn(t, z) {
   const tight = Math.min(1, (space.t || 0) / 90);
   const spread = t.kind === "bad" ? 0.55 + 0.45 * tight : 1;
   t.mesh.position.set((Math.random() * 2 - 1) * LANE_X * spread, (Math.random() * 2 - 1) * LANE_Y * spread, z);
+  if (t.kind === "bad" && Math.random() < 0.35 + 0.3 * Math.min(1, (space.t || 0) / 60)) {
+    // Some rocks fly straight at where Justin is, so sitting still gets punished.
+    t.mesh.position.x = THREE.MathUtils.clamp(space.x + (Math.random() * 2 - 1) * 1.6, -LANE_X, LANE_X);
+    t.mesh.position.y = THREE.MathUtils.clamp(space.y + (Math.random() * 2 - 1) * 1.2, -LANE_Y, LANE_Y);
+  }
   t.mesh.visible = true;
   t.hitDone = false;
+  t.prevZ = z;
+  t.near = false;
 }
-for (let i = 0; i < 22; i++) {
-  const kind = i % 11 < 6 ? "good" : "bad";
+for (let i = 0; i < 30; i++) {
+  const kind = i % 10 < 4 ? "good" : "bad";
   const value = kind === "good" ? (i % 6 === 0 ? 500 : i % 2 ? 100 : 250) : 0;
   const mesh = kind === "good" ? (value === 500 ? megaShamrock() : value === 100 ? bone() : charityRing()) : i % 3 ? asteroid() : satellite();
   const t = { mesh, kind, value, rx: Math.random() * 2, ry: Math.random() * 2 };
@@ -1236,7 +1243,7 @@ hud.id = "space-hud";
 hud.innerHTML = '<div class="sh-top"><div><b id="sh-score">0</b><small>SCORE</small></div><div><b id="sh-best">0</b><small>BEST</small></div><div><b id="sh-mult">×1</b><small>COMBO</small></div><div><b id="sh-lives">❤❤❤</b><small>LIVES</small></div><div><b id="sh-speed">0</b><small>MARATHONS/SEC</small></div></div>' +
   '<div id="sh-banner">ESCAPE VELOCITY REACHED!<span>Justin &amp; the dogs have left Earth</span></div>' +
   '<div id="sh-hint">👆 Drag to steer · grab bones &amp; shamrocks · dodge rocks</div>' +
-  '<div id="sh-over"><h3>MISSION OVER</h3><div id="sh-new">🏆 NEW HIGH SCORE!</div><div class="sh-big"><small>SCORE</small><b id="sh-final">0</b></div><p>Best <b id="sh-fbest">0</b></p><p id="sh-rank"></p><div id="sh-fund"><div class="sh-fund-row"><span>🐾 <b>€60</b> raised of €2,500 target</span><span>2%</span></div><div class="sh-fund-bar"><i style="width:2%"></i></div><small>Once he reaches $500, he’ll actually go to Africa ✈️</small></div><button id="sh-again">TRY AGAIN</button><button id="sh-share">📤 Share score</button><button id="sh-home">Back to Earth</button></div>' +
+  '<div id="sh-over"><h3>MISSION OVER</h3><div id="sh-new">🏆 NEW HIGH SCORE!</div><div class="sh-big"><small>SCORE</small><b id="sh-final">0</b></div><p>Best <b id="sh-fbest">0</b></p><p id="sh-rank"></p><div id="sh-fund"><div class="sh-fund-row"><span>🐾 <b>€60</b> raised of the $500</span></div><div class="sh-fund-bar"><i style="width:12%"></i></div><small>Once he reaches $500, he’ll actually go to Africa ✈️</small></div><button id="sh-again">TRY AGAIN</button><button id="sh-share">📤 Share score</button><button id="sh-home">Back to Earth</button></div>' +
   '<button id="sh-earth">🌍 Back to Earth</button>';
 $("#hero").append(hud);
 const flashEl = document.createElement("div");
@@ -1245,7 +1252,7 @@ $("#hero").append(flashEl);
 $("#sh-earth").onclick = $("#sh-home").onclick = () => returnToEarth();
 $("#sh-again").onclick = () => startGame();
 $("#sh-share").onclick = async () => {
-  const text = `I scored ${space.score.toLocaleString()} flying Justin & the dogs through space 🚀🐕 Justin has raised €60 of his €2,500 target (2%) for Irish Dogs for the Disabled. Once he reaches $500, he'll actually go to Africa ✈️ Beat me: https://judruns.com`;
+  const text = `I scored ${space.score.toLocaleString()} flying Justin & the dogs through space 🚀🐕 Justin has raised €60 of the $500 he needs to actually go to Africa ✈️ Help Irish Dogs for the Disabled get him there. Beat me: https://judruns.com`;
   const btn = $("#sh-share");
   try {
     if (navigator.share) await navigator.share({ text, url: "https://judruns.com" });
@@ -1460,7 +1467,7 @@ function spaceFrame(dt) {
   const extra = Math.log2(Math.max(1, pace / 3000));
   space.t = (space.t || 0) + dt;
   // Welcoming start, then faster and tighter: high scores are earned.
-  space.speed = Math.min(95, 22 + space.t * 0.9 + extra * 4);
+  space.speed = Math.min(140, 34 + space.t * 1.8 + extra * 5);
   const v = space.speed * dt;
   const p = starGeo.attributes.position.array;
   for (let i = 0; i < STARS; i++) {
@@ -1476,10 +1483,22 @@ function spaceFrame(dt) {
     t.mesh.rotation.x += dt * t.rx;
     t.mesh.rotation.y += dt * (t.kind === "good" ? 3 : t.ry);
     const m = t.mesh.position;
-    if (!space.over && !t.hitDone && Math.abs(m.z) < 1.2 && !(t.kind === "bad" && space.hit > 0)) {
+    const prevZ = t.prevZ ?? m.z;
+    t.prevZ = m.z;
+    // Swept check: did the object pass Justin's plane (z = 0) since last frame?
+    // A thin window missed fast rocks on slow phone frames, so they floated through.
+    const passed = prevZ < 0.6 && m.z >= -0.6 && (prevZ < 0 || m.z >= 0 || Math.abs(m.z) < 1.2);
+    if (!space.over && !t.hitDone && passed) {
       const dx = m.x - space.x, dy = m.y - space.y;
-      const r = t.kind === "good" ? 1.8 : 1.05;
-      if (dx * dx + dy * dy < r * r) {
+      const d2 = dx * dx + dy * dy;
+      const size = t.kind === "bad" ? Math.max(t.mesh.scale.x || 1, 1) : 1;
+      const r = t.kind === "good" ? 1.9 : 1.35 + 0.75 * size;
+      if (d2 < r * r) {
+        if (t.kind === "bad" && space.hit > 0) {
+          // Still blinking from the last hit: the rock smashes apart instead of sliding through.
+          t.hitDone = true;
+          t.mesh.visible = false;
+        } else {
         t.hitDone = true;
         t.mesh.visible = false;
         if (t.kind === "good") {
@@ -1494,7 +1513,7 @@ function spaceFrame(dt) {
           space.lives -= 1;
           space.streak = 0;
           popup("BONK!", "#ff6b6b");
-          space.hit = 1.5;
+          space.hit = 1.2;
           flashEl.className = "bad";
           if (space.lives <= 0) {
             space.over = true;
@@ -1511,6 +1530,11 @@ function spaceFrame(dt) {
         void flashEl.offsetWidth;
         flashEl.classList.add("on");
         setTimeout(() => flashEl.classList.remove("on"), 160);
+        }
+      } else if (t.kind === "bad" && d2 < (r + 1.1) * (r + 1.1) && space.hit <= 0) {
+        // Near miss: reward a close dodge.
+        space.score += 50;
+        popup("CLOSE! +50", "#7fd8ff");
       }
     }
     if (m.z > 10) respawn(t, -150 - Math.random() * 30);
