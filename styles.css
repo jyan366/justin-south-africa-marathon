@@ -935,3 +935,28 @@ body.space-game #hero canvas + canvas { opacity: .2; }
   color: #fff;
   box-shadow: 0 4px #4a2fd1;
 }
+
+.africa-goal {
+  display: flex;
+  width: fit-content;
+  margin-top: 8px;
+  border-color: var(--gold, #ffca21);
+  background: #1a1206e0;
+  font-weight: 600;
+  gap: 0.3em;
+}
+.africa-goal strong {
+  color: var(--gold, #ffca21);
+  margin: 0 0.2em;
+}
+@media (max-width: 700px) {
+  .africa-goal {
+    font-size: 10px;
+    padding: 6px 10px;
+    margin-top: 6px;
+  }
+}
+.africa-goal-card {
+  font-weight: 700;
+  color: var(--gold, #ffca21);
+}
