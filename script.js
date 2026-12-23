@@ -743,15 +743,28 @@ const arches = [0, 1].map(() => {
 const flash = place(scene, new THREE.PointLight(0xffcc33, 0, 9), 0, 3, 0);
 let width, height, mobile;
 function resize() {
-  width = canvas.clientWidth;
-  height = canvas.clientHeight;
+  const w = canvas.clientWidth || hero.clientWidth || window.innerWidth;
+  const h = canvas.clientHeight || hero.clientHeight || window.innerHeight;
+  if (!w || !h) return;
+  width = w;
+  height = h;
   mobile = width <= 700;
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
   renderer.setSize(width, height, false);
   camera.aspect = width / height;
+  camera.updateProjectionMatrix();
+  if (typeof gCam !== "undefined") {
+    gCam.aspect = width / height;
+    gCam.updateProjectionMatrix();
+  }
 }
 resize();
 window.addEventListener("resize", resize);
+window.addEventListener("orientationchange", () => setTimeout(resize, 150));
+if (window.visualViewport) window.visualViewport.addEventListener("resize", resize);
+if (typeof ResizeObserver !== "undefined") {
+  new ResizeObserver(resize).observe(canvas);
+}
 const forward = new THREE.Vector3();
 let orbit = 0,
   altitude = -0.03,
@@ -901,6 +914,7 @@ function scrollCourse(power) {
   return nearestZ;
 }
 function frame(now) {
+  if (canvas.clientWidth && canvas.clientHeight && (canvas.clientWidth !== width || canvas.clientHeight !== height)) resize();
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, Math.max(0, (now - prev) / 1000));
   prev = now;
