@@ -929,3 +929,9 @@ body.space-game #hero canvas + canvas { opacity: .2; }
 #sh-again { height: 58px !important; font-size: 20px !important; }
 
 #sh-share { background: #fffaf0; color: #111; }
+
+#play {
+  background: #7b5cff;
+  color: #fff;
+  box-shadow: 0 4px #4a2fd1;
+}

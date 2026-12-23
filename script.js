@@ -753,10 +753,6 @@ function resize() {
   renderer.setSize(width, height, false);
   camera.aspect = width / height;
   camera.updateProjectionMatrix();
-  if (typeof gCam !== "undefined") {
-    gCam.aspect = width / height;
-    gCam.updateProjectionMatrix();
-  }
 }
 resize();
 window.addEventListener("resize", resize);
@@ -1308,6 +1304,16 @@ function launch() {
   $("#dispatch").textContent = "ESCAPE VELOCITY! 11.19 km/s. Dogs, hold on!";
   showTurbo();
 }
+function playGame() {
+  if (space.game) return;
+  space.on = true;
+  space.launch = 2;
+  document.body.classList.add("space-launch", "space-game");
+  $("#dispatch").textContent = "";
+  resize();
+  startGame();
+}
+$("#play").onclick = () => playGame();
 function returnToEarth() {
   turbo = 1;
   pace = 1;
